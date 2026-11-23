@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 import BOOKS_JSON from '../src/data/books.json'
 import { BOOK_EXTRAS, SERIES, amazonSearch } from '../src/data/book-extras.js'
 import { GUIDES, guidePath } from '../src/data/guides.js'
-import { AUTHOR, SITE_URL, guideSeo, bookLd, bookSeo, booksSeo, breadcrumbLd, clip, kitLd, kitSeo, kitTaskSeo, seriesLd, snippetIndexSeo, snippetLd, snippetSeo, alternativeSeo, alternativesIndexSeo, awesomeSeo, awesomeListSeo, appLd, faqLd, mcpIndexSeo, mcpSeo, mcpLd } from '../src/data/seo.js'
+import { AUTHOR, SITE_URL, guideSeo, bookLd, bookSeo, booksSeo, breadcrumbLd, clip, kitLd, kitSeo, kitTaskSeo, sharedTaskNames, seriesLd, snippetIndexSeo, snippetLd, snippetSeo, alternativeSeo, alternativesIndexSeo, awesomeSeo, awesomeListSeo, appLd, faqLd, mcpIndexSeo, mcpSeo, mcpLd } from '../src/data/seo.js'
 import ESC from '../src/data/kit-ia-no-escritorio.js'
 import EMP from '../src/data/kit-ia-no-primeiro-trabalho.js'
 import ATD from '../src/data/kit-ia-no-atendimento-e-nas-vendas.js'
@@ -59,6 +59,7 @@ import { HERO, LINES, MCP_HOME, SHIFT, TOOLS } from '../src/data/site.js'
 // as in data/catalog.js, so its pages are written like the others.
 const BOOKS = BOOKS_JSON.map(book => ({ ...book, kit: book.kit ?? BOOK_EXTRAS[book.slug]?.kit ?? null }))
 const KITS = { 'ia-no-dia-a-dia': DIA, 'ia-por-dentro': IPD, 'ia-no-escritorio': ESC, 'ia-no-primeiro-trabalho': EMP, 'ia-no-pequeno-negocio': NEG, 'ia-no-atendimento-e-nas-vendas': ATD, 'ia-na-sala-de-aula': SAL, 'ia-na-contabilidade': CTB, 'ia-na-advocacia': ADV, 'construir-com-ia': CCI, 'feito-para-agentes': FPA, 'one-person-business': OPB, 'do-primeiro-visitante-ao-cliente': DPV }
+const SHARED_TASK_NAMES = sharedTaskNames(KITS)
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = join(ROOT, 'dist')
@@ -190,7 +191,7 @@ function kitPage(book) {
 // One task of a kit on its own page (pages/KitItem.jsx).
 function kitTaskPage(book, task) {
     const { TASKS, testedNote, TRAIL, noun = 'pedido', resultLabel = 'No teste do livro', itemLead } = KITS[book.slug]
-    const seo = kitTaskSeo(book, task)
+    const seo = kitTaskSeo(book, task, SHARED_TASK_NAMES)
     const kitPath = `/books/${book.slug}/kit`
     // A build kit (TRAIL) has no test result and lists the prompts of the same step.
     const others = TASKS.filter(other => other.id !== task.id && (!TRAIL || other.group === task.group))

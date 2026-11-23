@@ -160,8 +160,19 @@ export function kitLd(book) {
 
 // ─── The micro-leads (docs/2026-10-03-MICRO-ISCAS-A-LISTA.md) ─────────────
 
-/** One task of a task kit, on its own page: /books/<slug>/kit/<task>. */
-export function kitTaskSeo(book, task) {
+/**
+ * The names a build kit's prompt shares with another page of any build kit ("A lista" in two
+ * chapters of vol. 11 and one of vol. 12): those titles carry the chapter, so Google sees
+ * different pages (SEO audit of 23/11/2026). `kits` is the slug → kit map the pages use.
+ */
+export function sharedTaskNames(kits) {
+    const seen = new Map()
+    for (const kit of Object.values(kits)) for (const task of kit.TASKS ?? []) if (!task.seo && !task.result) seen.set(task.name, (seen.get(task.name) ?? 0) + 1)
+    return new Set([...seen].filter(([, count]) => count > 1).map(([name]) => name))
+}
+
+/** One task of a task kit, on its own page: /books/<slug>/kit/<task>. `shared` is sharedTaskNames(). */
+export function kitTaskSeo(book, task, shared = new Set()) {
     // A kit whose items are not tested requests (volume 2's experiments) gives each task its own words.
     if (task.seo) {
         return {
@@ -174,7 +185,7 @@ export function kitTaskSeo(book, task) {
     // A build kit's prompt has no test result: it says what step it belongs to.
     if (!task.result) {
         return {
-            title: `${task.name}: o prompt pronto para copiar`,
+            title: `${shared.has(task.name) ? `${task.name}, ${task.chap.toLowerCase()}` : task.name}: o prompt pronto para copiar`,
             description: clip(`${task.name}: o prompt do ${task.chap.toLowerCase()} do livro ${book.title}, pronto para preencher com o seu sistema e copiar, no passo em que ele entra.`),
             url: `/books/${book.slug}/kit/${task.id}`,
             image: bookCard(book),

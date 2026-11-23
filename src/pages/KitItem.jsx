@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { CTABanner, SECTION_BACKGROUNDS } from '@ciromaciel/components-kit'
 import { IconArrowLeft, IconArrowRight } from '@tabler/icons-react'
 import { useSeoMeta } from '../hooks/use-seo-meta'
-import { kitDocumentSeo, kitTaskSeo } from '../data/seo'
+import { kitDocumentSeo, kitTaskSeo, sharedTaskNames } from '../data/seo'
 import { bookBySlug } from '../data/catalog'
 import { standInBook } from '../data/kit-book'
 import { KITS, KitContext, TaskPanel, trackKit } from './BookKit'
@@ -122,8 +122,11 @@ function OtherItems({ items, kitPath, label }) {
     )
 }
 
+const SHARED_TASK_NAMES = sharedTaskNames(KITS)
+
 function TaskItem({ slug, kit, book, task }) {
-    useSeoMeta(kitTaskSeo(book, task))
+    const seo = kitTaskSeo(book, task, SHARED_TASK_NAMES)
+    useSeoMeta(seo)
     const kitPath = `/books/${slug}/kit`
     // A build kit (TRAIL) has prompts by step and no test: its words follow.
     const isBuild = Boolean(kit.TRAIL)
@@ -132,7 +135,7 @@ function TaskItem({ slug, kit, book, task }) {
             <Hero
                 backTo={kitPath}
                 backLabel={`Kit online · ${book.title}`}
-                title={kitTaskSeo(book, task).title}
+                title={seo.title}
                 lead={isBuild ? `O prompt do ${task.chap.toLowerCase()} do livro ${book.title}, pronto para preencher com o seu ${kit.thing ?? 'sistema'} e copiar. Confira a resposta como o capítulo ensina.` : (kit.itemLead ?? `O pedido do livro ${book.title} para esta tarefa, pronto para preencher e copiar, com o que conferir na resposta e o que o teste do livro mostrou.`)}
                 note={isBuild ? undefined : kit.testedNote}
             />
