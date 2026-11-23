@@ -17,6 +17,13 @@ export const BOOK_EXTRAS = {
         // The kit lives on the site (data/kit-ia-no-dia-a-dia.js); the book.yml
         // does not print it, so the button and the banner come from here.
         kit: { label: 'Kit online', detail: 'Pedidos prontos, o roteiro contra golpe e as configurações com a data', path: '/books/ia-no-dia-a-dia/kit' },
+        // The kit's search, measured 23/11/2026 (gtm/metrics/dataforseo/volume-2026-11-23.md): "como usar o chatgpt", 6.600 a month.
+        seo: {
+            kit: {
+                title: 'Como usar o ChatGPT e outras IAs: pedidos prontos para copiar',
+                description: 'Pedidos para preencher e colar no ChatGPT ou em outra IA, com o que conferir em cada pedido, o roteiro contra golpe e o que cada IA faz com as suas conversas.',
+            },
+        },
         kitParts: [
             'Os pedidos do livro para preencher e copiar, com o que conferir em cada um',
             'Os dez pedidos para usar amanhã, cada um com o que o teste mostrou',
@@ -36,8 +43,9 @@ export const BOOK_EXTRAS = {
         // The default kit title speaks of prompts and spreadsheet models; this kit holds experiments.
         seo: {
             kit: {
-                title: 'Kit online do IA por dentro: os experimentos e o glossário',
-                description: 'Os experimentos do livro IA por dentro, um por capítulo, com o pedido pronto para copiar, o que observar e, quando o livro mostra, o que ele viu.',
+                // The kit's search, measured 23/11/2026: "como funciona a inteligência artificial", 1.300 a month.
+                title: 'Como funciona a inteligência artificial: experimentos para ver',
+                description: 'Um experimento por capítulo para ver como a IA funciona: o pedido pronto para copiar, o que observar e, quando o livro mostra, o que ele viu.',
             },
         },
         kitParts: [
@@ -208,7 +216,8 @@ export const BOOK_EXTRAS = {
                 description: 'Livro e kit para quem tem um produto e quer que o agente de IA do cliente o use: servidor MCP, llms.txt, OAuth, escopo, erros, webhooks e segurança contra prompt injection.',
             },
             kit: {
-                title: 'Kit online do Feito para agentes: os prompts, a trilha e os testes',
+                // The kit's search, measured 23/11/2026: "mcp server", 4.400 a month, "servidor mcp" 720, "llms.txt" 590.
+                title: 'Servidor MCP e llms.txt: os prompts, a trilha e os testes',
                 description: 'Os prompts do livro Feito para agentes, preenchidos uma vez com o seu produto, a trilha dos 13 passos até o agente do cliente operar o seu produto, e os testes do livro com as 120 conversas inteiras.',
             },
         },
