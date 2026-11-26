@@ -207,6 +207,31 @@ export const GUIDES = [
             description: 'Guia gratuito em PDF: por que tantos pilotos de IA não viram produção e o plano de uma página, escrito antes de começar, que faz o seu terminar.',
         },
     },
+    {
+        // "vibe coding" is the search with the most volume of all fifteen books (33,100 a month, DataForSEO,
+        // 23/11/2026) and no kit said it; the guide is the chapter "O protótipo e o que ele esconde".
+        book: 'construir-com-ia',
+        slug: 'vibe-coding-o-que-o-prototipo-esconde',
+        form: 'f_TJRX',
+        title: 'Vibe coding: o que o protótipo esconde',
+        promise: 'Cinco coisas que a tela pronta não mostra, e como pedir a prova em vez do pronto antes de abrir o sistema ao público.',
+        tension: 'O agente diz que terminou, que testou, que está pronto para publicar, e a tela mostra clientes, pedidos e um faturamento bonito. De onde vêm esses números, e o teste testa alguma coisa? Este guia mostra o que o protótipo esconde e como pedir a prova antes de abrir o sistema ao público.',
+        forWhom: 'Para quem já faz vibe coding com um agente de IA e quer pôr o sistema no ar, aberto a outras pessoas.',
+        pages: [
+            'O protótipo parecia pronto. Por baixo, havia gente que não existia',
+            'O agente diz que terminou. A prova é outra coisa',
+            'Cinco coisas que o protótipo esconde',
+            'Toda ferramenta volta alguma coisa. Quase nenhuma volta tudo',
+            'Um número por estudo, com o método e o que ele não mostra',
+            'O pacote inventado e a extensão falsa',
+            'Um teste só vale depois de visto falhando',
+            'As conferências no seu protótipo, antes de abrir',
+        ],
+        seo: {
+            title: 'Vibe coding: o que o protótipo esconde, guia grátis',
+            description: 'Guia gratuito em PDF para quem faz vibe coding: o que o protótipo do agente esconde e as conferências para pedir a prova antes de abrir o sistema.',
+        },
+    },
 ]
 
 export const guidePath = guide => `/books/${guide.book}/guides/${guide.slug}`
