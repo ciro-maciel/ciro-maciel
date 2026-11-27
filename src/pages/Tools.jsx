@@ -49,6 +49,9 @@ function searchText(tool) {
 const INSTALLABLE = [
     { id: 'history', name: 'History', description: 'Ache qualquer página que você já leu, por uma frase que você lembra.', where: STORES.chrome, href: '/tools/history' },
     { id: 'pomodoro', name: 'Pomodoro', description: 'Timer Pomodoro no painel lateral do Chrome, com as tarefas e os sites que distraem.', where: STORES.chrome, href: '/tools/pomodoro' },
+    // Not in the Chrome Web Store: it installs from the GitHub release. Until 27/11/2026 no page linked here, and the
+    // Google, which reads the .click sitemaps never, did not know the page.
+    { id: 'assistant-navigation', name: 'Assistant Navigation', description: 'O seu agente de IA lê, clica e digita no seu próprio Chrome, já logado, sem a faixa de depuração.', where: 'Chrome · código aberto', href: '/assistant-navigation' },
     // Since 19/11/2026 each VS Code extension has its own page here (/vscode/<id>), with the store links in it
     ...EXTENSIONS.map(extension => ({ ...extension, where: 'VS Code', external: !extension.href.startsWith('/') })),
 ]
