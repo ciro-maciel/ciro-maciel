@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Box, Button, Container, Grid, Group, Image, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { Anchor, Box, Button, Container, Grid, Group, Image, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { CTAButton, SectionHeader, SECTION_BACKGROUNDS, scrollBehavior } from '@ciromaciel/components-kit'
 import { IconArrowRight, IconCheck } from '@tabler/icons-react'
 import { useSeoMeta } from '../hooks/use-seo-meta'
@@ -9,7 +9,8 @@ import { LineShowcase } from '../components/LineShowcase'
 import { CenteredSplit } from '../components/CenteredSplit'
 import '../home.css'
 import { SITE, HERO, SHIFT, PATH, SHELF, BUILD, TOOLS, MEDIA_MAW } from '../data/site'
-import { BOOKS } from '../data/catalog'
+import { BOOKS, LINK_NAMES } from '../data/catalog'
+import { HOME_GUIDE, guidePath } from '../data/guides'
 import { CCM_STACK } from '../data/ccm-stack'
 import { BookCard } from '../components/BookCard'
 import { NewsletterBox } from '../components/NewsletterBox'
@@ -630,6 +631,64 @@ export function Home() {
                                 />
                             ))}
                         </SimpleGrid>
+                        {/* THE GUIDE OF THE HOME (item 89, 30/11/2026, data/guides.js HOME_GUIDE):
+                            one free guide under the shelf, the card of components/GuideBand.jsx, so
+                            the page Google rereads almost every day leads to it. */}
+                        {HOME_GUIDE && (
+                            <Anchor
+                                component={Link}
+                                to={`${guidePath(HOME_GUIDE)}?utm_source=ciromaciel.click&utm_medium=home&utm_content=home-${LINK_NAMES[HOME_GUIDE.book] ?? HOME_GUIDE.book}`}
+                                underline="never"
+                                c="inherit"
+                                maw={720}
+                                w="100%"
+                                mx="auto"
+                            >
+                                <Box
+                                    p="lg"
+                                    bg="white"
+                                    style={{ border: '1px solid var(--mantine-color-gray-3)' }}
+                                >
+                                    <Stack gap={8}>
+                                        <Text
+                                            fz={13}
+                                            fw={800}
+                                            tt="uppercase"
+                                            lts="1.5px"
+                                            c="gray.6"
+                                        >
+                                            Guia gratuito, em PDF
+                                        </Text>
+                                        <Text
+                                            fz={19}
+                                            fw={800}
+                                            c="gray.9"
+                                            lh={1.25}
+                                        >
+                                            {HOME_GUIDE.title}
+                                        </Text>
+                                        <Text
+                                            fz={15}
+                                            c="gray.7"
+                                            lh={1.55}
+                                        >
+                                            {HOME_GUIDE.promise}
+                                        </Text>
+                                        <Group gap={6}>
+                                            <Text
+                                                component="span"
+                                                c="gray.9"
+                                                fw={700}
+                                                fz={15}
+                                            >
+                                                Receber as dez páginas por e-mail
+                                            </Text>
+                                            <IconArrowRight size={16} />
+                                        </Group>
+                                    </Stack>
+                                </Box>
+                            </Anchor>
+                        )}
                     </Stack>
                 </Container>
             </Box>

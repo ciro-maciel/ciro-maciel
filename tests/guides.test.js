@@ -4,12 +4,14 @@
 // promises, each guide has a form of its own and a title that fits the search result, and the book is one
 // the site sells (the sitemap and the prerender skip any other). Item 64 of the engineering queue
 // (26/11/2026): vol. 10 has a guide whose search title starts with "Vibe coding", the search with
-// the most volume of all fifteen books (33,100 a month in Brazil, DataForSEO, 23/11/2026).
+// the most volume of all fifteen books (33,100 a month in Brazil, DataForSEO, 23/11/2026). Item 89 (01/12/2026): vol. 12
+// has a guide for "agentes de ia" (8,100 a month, DataForSEO, 30/11/2026) whose first sentence says what an agent does
+// in a one-person business and what none does alone, and the home links it (HOME_GUIDE, pages/Home.jsx).
 
 import { describe, expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { GUIDES, guidePath, guidesOfBook } from '../src/data/guides.js'
+import { GUIDES, HOME_GUIDE, guidePath, guidesOfBook } from '../src/data/guides.js'
 import { BOOKS } from '../src/data/catalog.js'
 
 const PUBLIC = join(import.meta.dir, '..', 'public', 'guides')
@@ -43,5 +45,15 @@ describe('the free guides', () => {
     test('vol. 10 has a guide whose search title starts with "Vibe coding"', () => {
         const guides = guidesOfBook('construir-com-ia')
         expect(guides.some(guide => guide.seo.title.startsWith('Vibe coding'))).toBe(true)
+    })
+
+    test('vol. 12 has a guide for "agentes de ia" that answers in its first sentence, and the home links it', () => {
+        const guide = guidesOfBook('one-person-business').find(item => item.seo.title.startsWith('Agentes de IA'))
+        expect(guide).toBeDefined()
+        // The promise is the first sentence the page and the cover show: what the agent does, and what none does alone.
+        const first = guide.promise.split(/(?<=\.)\s/)[0]
+        expect(first).toContain('faz sozinho o que volta atrás')
+        expect(first).toContain('nenhum faz sozinho')
+        expect(HOME_GUIDE).toBe(guide)
     })
 })

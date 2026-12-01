@@ -232,6 +232,32 @@ export const GUIDES = [
             description: 'Guia gratuito em PDF para quem faz vibe coding: o que o protótipo do agente esconde e as conferências para pedir a prova antes de abrir o sistema.',
         },
     },
+    {
+        // "agentes de ia" has 8,100 searches a month in Brazil (DataForSEO, 30/11/2026) and no kit or guide answered
+        // it; the guide is the part "Montar a equipe que não existe" of vol. 12 (chapters 6, 8 and 9). The promise is
+        // the answer in one sentence: what an agent does in a one-person business, and what none does alone.
+        book: 'one-person-business',
+        slug: 'agentes-de-ia-o-que-nenhum-faz-sozinho',
+        form: 'f_46U2',
+        title: 'Agentes de IA: o que fazem e o que nenhum faz sozinho',
+        promise: 'Num negócio de uma pessoa, o agente de IA cuida de uma área inteira e faz sozinho o que volta atrás; nenhum faz sozinho o que toca o tempo, o dinheiro ou a relação de alguém.',
+        tension: 'Você pede, ele faz, e no fim da semana passou o tempo todo pedindo. Ou copia o organograma de uma empresa e ganha agentes que se atropelam. Este guia mostra o cargo que entrega uma área ao agente, a escada que diz quanto ele faz sozinho e a linha que nenhum cruza, com os registros da operação do autor.',
+        forWhom: 'Para quem toca ou quer tocar um negócio sozinho, com agentes de IA no lugar da equipe.',
+        pages: [
+            'Você pede, ele faz. No fim da semana, você passou o tempo todo pedindo',
+            'O agente tem cargo, sobe por dado e para numa linha',
+            'Um cargo bem escrito responde a cinco perguntas',
+            'Cinco cargos, e a última coluna é a quarta pergunta',
+            'Autonomia é um degrau que se ganha, não uma chave que se liga',
+            'A sua aprovação é o gargalo. Desenhe-a antes de precisar',
+            'Três listas no topo das regras, e o nunca morando no sistema',
+            'O primeiro cargo, o degrau de baixo e as três listas',
+        ],
+        seo: {
+            title: 'Agentes de IA no negócio de uma pessoa: o que fazem, guia grátis',
+            description: 'O agente de IA cuida de uma área do seu negócio e faz sozinho o que volta atrás; tempo, dinheiro e relação ficam com você. Guia grátis em PDF, do vol. 12.',
+        },
+    },
 ]
 
 export const guidePath = guide => `/books/${guide.book}/guides/${guide.slug}`
@@ -239,3 +265,9 @@ export const guidePath = guide => `/books/${guide.book}/guides/${guide.slug}`
 export const guideBySlugs = (book, slug) => GUIDES.find(guide => guide.book === book && guide.slug === slug)
 
 export const guidesOfBook = book => GUIDES.filter(guide => guide.book === book)
+
+/**
+ * The guide the home links, under the shelf (item 89, 30/11/2026): on the .click sites Google never read a sitemap,
+ * and the home is the page it rereads almost every day, so a new guide aimed at a search is found from there.
+ */
+export const HOME_GUIDE = guideBySlugs('one-person-business', 'agentes-de-ia-o-que-nenhum-faz-sozinho')
