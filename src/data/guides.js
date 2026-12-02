@@ -258,6 +258,32 @@ export const GUIDES = [
             description: 'O agente de IA cuida de uma área do seu negócio e faz sozinho o que volta atrás; tempo, dinheiro e relação ficam com você. Guia grátis em PDF, do vol. 12.',
         },
     },
+    {
+        // "como calcular preço de venda" has 720 searches a month in Brazil (DataForSEO, 23/11/2026) and no kit or
+        // guide answered it; the guide is chapter 3 of vol. 5, "Formar o preço sem errar a conta", and its test: asked
+        // for "30% de margem", the AI multiplied the cost by 1.30 three times out of three. Item 38d (02/12/2026).
+        book: 'ia-no-pequeno-negocio',
+        slug: 'como-calcular-o-preco-de-venda',
+        form: 'f_7FJC',
+        title: 'Como calcular o preço de venda sem errar a margem',
+        promise: 'Some todos os custos, inclusive o seu tempo, e divida pelo que sobra de cada real depois da margem e da taxa. Multiplicar o custo por 1,30 é outra conta, o markup, e no bolo do livro deixou 22% do preço, não 30%.',
+        tension: 'Você pede à IA o preço com 30% de margem, e a conta vem certa, item por item. Só que ela fez outra conta, e não avisou. Este guia mostra as duas, o pedido com três frases a mais que tira a dúvida e a conferência na calculadora, uma conta só, com o teste do livro.',
+        forWhom: 'Para o MEI e o pequeno empresário que forma o próprio preço: quem faz, quem presta serviço e quem revende.',
+        pages: [
+            'A Rosa pediu o preço com 30% de margem. A conta veio certa, e errada',
+            'A IA não errou a aritmética. A pergunta tinha duas leituras',
+            'O mesmo bolo, as duas contas, lado a lado',
+            'Liste os custos, inclusive os que não têm nota',
+            'Três frases a mais no pedido, e a última tira a dúvida',
+            'Uma conta só na calculadora, antes de passar o preço',
+            'O preço do Pix pode ser outro, desde que o desconto esteja visível',
+            'A sua ficha, o pedido e a conferência',
+        ],
+        seo: {
+            title: 'Como calcular o preço de venda: margem e markup, guia grátis',
+            description: 'Some os custos, inclusive o seu tempo, e divida pelo que sobra depois da margem e da taxa da maquininha. A conta, o pedido à IA e a conferência. Guia grátis.',
+        },
+    },
 ]
 
 export const guidePath = guide => `/books/${guide.book}/guides/${guide.slug}`

@@ -6,7 +6,9 @@
 // (26/11/2026): vol. 10 has a guide whose search title starts with "Vibe coding", the search with
 // the most volume of all fifteen books (33,100 a month in Brazil, DataForSEO, 23/11/2026). Item 89 (01/12/2026): vol. 12
 // has a guide for "agentes de ia" (8,100 a month, DataForSEO, 30/11/2026) whose first sentence says what an agent does
-// in a one-person business and what none does alone, and the home links it (HOME_GUIDE, pages/Home.jsx).
+// in a one-person business and what none does alone, and the home links it (HOME_GUIDE, pages/Home.jsx). Item 38d
+// (02/12/2026): vol. 5 has a guide for "como calcular preço de venda" (720 a month, DataForSEO, 23/11/2026) whose first
+// sentence gives the sum (divide by what is left after the margin and the fee), not the markup the book's test caught.
 
 import { describe, expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
@@ -55,5 +57,23 @@ describe('the free guides', () => {
         expect(first).toContain('faz sozinho o que volta atrás')
         expect(first).toContain('nenhum faz sozinho')
         expect(HOME_GUIDE).toBe(guide)
+    })
+
+    test('vol. 5 has a guide for "como calcular preço de venda" whose first sentence divides, not multiplies', () => {
+        const guide = guidesOfBook('ia-no-pequeno-negocio').find(item => item.seo.title.startsWith('Como calcular o preço de venda'))
+        expect(guide).toBeDefined()
+        const [first, second] = guide.promise.split(/(?<=\.)\s/)
+        expect(first).toContain('o seu tempo')
+        expect(first).toContain('divida pelo que sobra')
+        expect(first).toContain('depois da margem e da taxa')
+        // Multiplying the cost is the markup the test caught, named as the other sum, never as the way.
+        expect(first).not.toMatch(/multipli/i)
+        expect(second).toContain('markup')
+        // The fee divides the price and is never added to the cost (chapter 3): in the sentence and in the search
+        // snippet, the fee only shows after "divida", never among what is summed.
+        for (const text of [first, guide.seo.description]) {
+            expect(text).toContain('divida pelo que sobra')
+            expect(text.split('divida')[0]).not.toContain('taxa')
+        }
     })
 })
