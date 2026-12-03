@@ -284,6 +284,33 @@ export const GUIDES = [
             description: 'Some os custos, inclusive o seu tempo, e divida pelo que sobra depois da margem e da taxa da maquininha. A conta, o pedido à IA e a conferência. Guia grátis.',
         },
     },
+    {
+        // "llms.txt" has 590 searches a month in Brazil (DataForSEO, 23/11/2026) and no guide answered it; the kit of
+        // vol. 11 aims at it, and the guide is chapter 3, "O llms.txt: escrever para quem lê sem olhos", with the opening
+        // of chapter 2. The promise says what the file is, and what it does not do (no robot has to read it). Item 38d
+        // (03/12/2026).
+        book: 'feito-para-agentes',
+        slug: 'o-que-e-o-llms-txt',
+        form: 'f_8XG4',
+        title: 'llms.txt: o que é, o que entra e como conferir',
+        promise: 'O llms.txt é a página do seu produto escrita para o agente de IA ler antes de agir, no endereço do site com /llms.txt no fim. Ele não faz o produto ser achado: funciona quando o agente é apontado para ele, e então decide se o agente acerta ou inventa.',
+        tension: 'Você publica o llms.txt e o site abre normal. Numa amostra da web de julho de 2026, 40,36% das respostas com "tudo certo" a esse endereço e ao da versão longa eram a página inicial, não o arquivo, e só um em cada três arquivos dava a nota de cada link. Este guia mostra o que entra, a seção do que não existe e as três conferências, a última com um agente de verdade.',
+        forWhom: 'Para quem constrói um produto e quer que o agente de IA do cliente leia certo o que ele faz: o desenvolvedor e o dono de um sistema pequeno.',
+        pages: [
+            'O dono diria que tem um llms.txt. O agente recebeu a página inicial',
+            'Nenhum robô é obrigado a ler. O agente mandado ler lê inteiro',
+            'O que o agente precisa para agir, e mais nada',
+            'O que não existe é o que mais evita invenção',
+            'Peça o rascunho só com o que está no código',
+            'Abra o endereço e confira que veio o arquivo',
+            'Aponte o agente para a página e veja se ele inventa',
+            'Cinco coisas que um agente poderia supor do seu produto, e que não são verdade',
+        ],
+        seo: {
+            title: 'llms.txt: o que é, o que entra e como conferir, guia grátis',
+            description: 'O llms.txt é a página do produto para o agente de IA ler antes de agir. Não faz o site ser achado; o que entra, o que não existe e como conferir. Guia grátis.',
+        },
+    },
 ]
 
 export const guidePath = guide => `/books/${guide.book}/guides/${guide.slug}`

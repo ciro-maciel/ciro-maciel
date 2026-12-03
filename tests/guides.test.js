@@ -9,6 +9,8 @@
 // in a one-person business and what none does alone, and the home links it (HOME_GUIDE, pages/Home.jsx). Item 38d
 // (02/12/2026): vol. 5 has a guide for "como calcular preço de venda" (720 a month, DataForSEO, 23/11/2026) whose first
 // sentence gives the sum (divide by what is left after the margin and the fee), not the markup the book's test caught.
+// Item 38d (03/12/2026): vol. 11 has a guide for "llms.txt" (590 a month, DataForSEO, 23/11/2026) whose first sentence
+// says what the file is, and whose next says it does not make the product found, the promise the book forbids.
 
 import { describe, expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
@@ -74,6 +76,23 @@ describe('the free guides', () => {
         for (const text of [first, guide.seo.description]) {
             expect(text).toContain('divida pelo que sobra')
             expect(text.split('divida')[0]).not.toContain('taxa')
+        }
+    })
+
+    test('vol. 11 has a guide for "llms.txt" that says what it is and never that it makes the product found', () => {
+        const guide = guidesOfBook('feito-para-agentes').find(item => item.seo.title.startsWith('llms.txt'))
+        expect(guide).toBeDefined()
+        const [first, second] = guide.promise.split(/(?<=\.)\s/)
+        expect(first).toStartWith('O llms.txt é a página do seu produto escrita para o agente')
+        expect(first).toContain('/llms.txt')
+        expect(second).toContain('não faz o produto ser achado')
+        // The book's rule 38 (feito-para-agentes/book.yml): a sentence that has llms.txt doing, helping or improving
+        // being found, ranked or cited, without a "não" in it. No robot is obliged to read the file (chapter 3).
+        // Wider than the book's rule: "fazer", "encontrado", "recomendado", and the file named once in a title before a
+        // colon and the promise after it ("llms.txt: como fazer o seu produto ser achado").
+        const promisesFound = /^(?!.*(?<![\wÀ-ÿ])(não|nem|nenhum[ao]?|nunca)(?![\wÀ-ÿ])).*\bllms\.txt\b.*\b(faz|fazer|ajuda|garante|melhora|aparece)\b.*(\bach(ar|ad)|\bencontr(ar|ad)|\branking|\bposiç|\baparec|\bcitad|\brecomendad|\bbusca)/i
+        for (const text of [guide.title, guide.promise, guide.tension, guide.seo.title, guide.seo.description, ...guide.pages]) {
+            for (const sentence of text.split(/(?<=[.;])\s/)) expect(sentence).not.toMatch(promisesFound)
         }
     })
 })
