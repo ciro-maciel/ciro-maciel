@@ -36,6 +36,7 @@ const URL = 'https://ciromaciel.click'
 
 // E-book price by level (PUBLICAR.md §4.1). Listed in llms.txt only, for
 // agents; the site pages themselves show no price.
+// 03/12/2026: preço no llms.txt, só para agentes — decisão do Ciro.
 const PRICE_BY_LEVEL = { 1: 'R$ 14,90', 2: 'R$ 24,90', 3: 'R$ 29,90', 4: 'R$ 31,99' }
 
 function book(b) {
