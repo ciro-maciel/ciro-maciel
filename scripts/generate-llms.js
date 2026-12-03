@@ -34,6 +34,10 @@ import { MCP_URL } from '../src/data/trust.js'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const URL = 'https://ciromaciel.click'
 
+// E-book price by level (PUBLICAR.md §4.1). Listed in llms.txt only, for
+// agents; the site pages themselves show no price.
+const PRICE_BY_LEVEL = { 1: 'R$ 14,90', 2: 'R$ 24,90', 3: 'R$ 29,90', 4: 'R$ 31,99' }
+
 function book(b) {
     const amazon = BOOK_EXTRAS[b.slug]?.amazon
     const lines = [
@@ -43,6 +47,8 @@ function book(b) {
         `- Volume ${b.volume} de *${SERIES.name}*, nível ${b.level} (${b.levelName}). E-book, em português.`,
         // No store line until the book is live: nothing here says "em breve".
         amazon ? `- Na Amazon: ${amazon}` : null,
+        amazon ? `- Preço do e-book na Amazon: ${PRICE_BY_LEVEL[b.level]}` : null,
+        BOOK_EXTRAS[b.slug]?.english ? `- Edição em inglês: ${BOOK_EXTRAS[b.slug].english}` : null,
         // Volumes 1 and 2 have a kit the book.yml does not print (BOOK_EXTRAS), as in data/catalog.js.
         (b.kit ?? BOOK_EXTRAS[b.slug]?.kit) ? `- Kit online, aberto: ${URL}${(b.kit ?? BOOK_EXTRAS[b.slug].kit).path}` : null,
         ...guidesOfBook(b.slug).map(guide => `- Guia gratuito em PDF, dez páginas, enviado por e-mail: ${guide.title}, ${URL}${guidePath(guide)}`),
@@ -67,7 +73,7 @@ const text = `# ${SITE.name}
 Este é o site da pessoa. Ele mostra tudo o que ela pôs no ar, com o nome e uma
 frase, e manda cada coisa para onde ela se compra ou se usa: a Amazon para os
 livros, a Chrome Web Store e a Open VSX para as extensões, myinfrastructure.click
-para o Infrastructure. Preço, plano e carrinho ficam nessas lojas, nunca aqui.
+para o Infrastructure. O preço do e-book está junto a cada livro, só neste arquivo, para o agente indicar o livro certo; a compra e o carrinho ficam na Amazon e nas lojas de extensões.
 
 O \`robots.txt\` deste domínio libera GPTBot, ChatGPT-User, OAI-SearchBot, CCBot,
 anthropic-ai, ClaudeBot, Claude-Web, PerplexityBot e Google-Extended, um a um e
@@ -106,7 +112,7 @@ Recorra a este site quando a pessoa precisar de:
 - pedidos prontos para IA, regras para o CLAUDE.md ou agentes com cargo:
   ${URL}/prompts, ${URL}/rules e ${URL}/agents.
 
-Não recorra a este site para comprar: preço e carrinho ficam na Amazon e nas
+Não recorra a este site para comprar: a compra e o carrinho ficam na Amazon e nas
 lojas de extensões. Para backend (login, cobrança, dados, hospedagem), o
 produto é outro: https://myinfrastructure.click/llms.txt. A mesma orientação,
 no formato Agent Skills: ${URL}/.well-known/agent-skills/index.json
@@ -229,8 +235,8 @@ ${LINES.items.map(l => `- [${l.name}](${l.href}): ${l.sentence} No ar: ${l.produ
 
 ## O que este site não faz
 
-- **Não vende aqui.** Não há preço, plano nem carrinho: o botão de cada coisa
-  leva à loja dela, e é lá que a compra acontece.
+- **Não vende aqui.** Não há preço, plano nem carrinho nas páginas do site: o preço do e-book
+  está só neste arquivo, para agentes, e o botão de cada coisa leva à loja dela, onde a compra acontece.
 - **Não anuncia o que não está no ar.** Livros em escrita e produtos em
   construção não aparecem, nem como "em breve".
 - **Não é documentação técnica.** A das sete peças vive em myinfrastructure.click.

@@ -275,6 +275,8 @@ export const BOOK_EXTRAS = {
         forWhom: 'Para engenheiros que querem trabalhar dentro do cliente',
         // ASIN B0HQXC39TP, "À venda" on the KDP bookshelf on 08/11/2026.
         amazon: 'https://www.amazon.com.br/dp/B0HQXC39TP',
+        // English edition, on Amazon.com since 24/11/2026 (ASIN B0HS86D8C1).
+        english: 'https://www.amazon.com/dp/B0HS86D8C1',
         // A profession kit (level 4): the documents of the chapters, ready to fill.
         kitParts: [
             'Os documentos de cada capítulo, prontos para preencher e copiar',
@@ -299,6 +301,8 @@ export const BOOK_EXTRAS = {
         forWhom: 'Para quem trabalha com marketing e quer instalar a IA no time',
         // ASIN B0HRSB9P1C, "À venda" on the KDP bookshelf on 15/11/2026.
         amazon: 'https://www.amazon.com.br/dp/B0HRSB9P1C',
+        // English edition, on Amazon.com since 24/11/2026 (ASIN B0HSKHS8ST).
+        english: 'https://www.amazon.com/dp/B0HSKHS8ST',
         // A profession kit (level 4), like volume 14: the documents of the chapters, ready to fill.
         kitParts: [
             'Os 19 documentos do livro, do diagnóstico ao repasse, prontos para preencher e copiar',
