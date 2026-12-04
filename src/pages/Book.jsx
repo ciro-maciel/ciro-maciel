@@ -9,6 +9,7 @@ import { GuideBand } from '../components/GuideBand'
 import { NotFound } from './NotFound'
 import { BOOKS, SERIES, bookBySlug } from '../data/catalog'
 import { AWESOME, listOfBook } from '../data/awesome'
+import { CHAPTER_SUMMARIES } from '../data/chapter-summaries'
 import '../books.css'
 
 /**
@@ -286,8 +287,15 @@ export function Book() {
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, md: 8 }}>
                             <ol className="book-chapters">
-                                {book.chapters.map(chapter => (
-                                    <li key={chapter}>{chapter}</li>
+                                {book.chapters.map((chapter, index) => (
+                                    <li key={chapter}>
+                                        <div>
+                                            {chapter}
+                                            {CHAPTER_SUMMARIES[book.slug] && (
+                                                <p className="book-chapters__summary">{CHAPTER_SUMMARIES[book.slug][index]}</p>
+                                            )}
+                                        </div>
+                                    </li>
                                 ))}
                             </ol>
                         </Grid.Col>

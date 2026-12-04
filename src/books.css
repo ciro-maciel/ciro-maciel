@@ -71,6 +71,15 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* A chapter's summary (04/12/2026): what it teaches, under its title, lighter. */
+.book-chapters__summary {
+    margin: 6px 0 0;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.6;
+    color: var(--mantine-color-gray-7);
+}
+
 /* The level on the series page: a square of the level's colour, as the
    ladder on the covers. */
 .level-mark {

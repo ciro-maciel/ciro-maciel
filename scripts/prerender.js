@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url'
 import BOOKS_JSON from '../src/data/books.json'
 import { BOOK_EXTRAS, SERIES, amazonSearch } from '../src/data/book-extras.js'
 import { GUIDES, guidePath } from '../src/data/guides.js'
+import { CHAPTER_SUMMARIES } from '../src/data/chapter-summaries.js'
 import { AUTHOR, SITE_URL, guideSeo, guideLd, bookLd, bookSeo, booksSeo, breadcrumbLd, clip, kitLd, kitSeo, kitTaskSeo, sharedTaskNames, seriesLd, snippetIndexSeo, snippetLd, snippetSeo, alternativeSeo, alternativesIndexSeo, awesomeSeo, awesomeListSeo, appLd, faqLd, mcpIndexSeo, mcpSeo, mcpLd } from '../src/data/seo.js'
 import ESC from '../src/data/kit-ia-no-escritorio.js'
 import EMP from '../src/data/kit-ia-no-primeiro-trabalho.js'
@@ -159,7 +160,7 @@ function bookPage(book) {
             listOfBook(book.slug) ? `<p>${link(`${AWESOME.path}/${listOfBook(book.slug).slug}`, `As fontes e ferramentas do livro, sempre atualizadas: ${listOfBook(book.slug).title}`)}</p>` : '',
             `<h2>Para quem é</h2><p>${escape(book.audience)}</p>`,
             `<h2>O que você leva</h2>${list(book.bullets.map(escape))}`,
-            `<h2>O que tem dentro</h2><p>${escape(book.thisVolume)}</p><ol>${book.chapters.map(chapter => `<li>${escape(chapter)}</li>`).join('')}</ol>`,
+            `<h2>O que tem dentro</h2><p>${escape(book.thisVolume)}</p><ol>${book.chapters.map((chapter, index) => `<li>${escape(chapter)}${CHAPTER_SUMMARIES[book.slug] ? `<p>${escape(CHAPTER_SUMMARIES[book.slug][index])}</p>` : ''}</li>`).join('')}</ol>`,
             `<h2>Como foi feito</h2>${list(SERIES.promises.map(escape))}<p>${escape(SERIES.aiNote)}</p>`,
             `<h2>Na série ${escape(SERIES.name)}</h2>${list(others.map(other => `${link(`/books/${other.slug}`, other.title)}: ${escape(other.subtitle)}`))}`,
         ].join(''),

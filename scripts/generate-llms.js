@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url'
 import BOOKS from '../src/data/books.json'
 import { BOOK_EXTRAS, SERIES } from '../src/data/book-extras.js'
 import { guidePath, guidesOfBook } from '../src/data/guides.js'
+import { CHAPTER_SUMMARIES } from '../src/data/chapter-summaries.js'
 import { EXTENSIONS } from '../src/data/extensions.js'
 import DIA from '../src/data/kit-ia-no-dia-a-dia.js'
 import IPD from '../src/data/kit-ia-por-dentro.js'
@@ -122,7 +123,10 @@ function book(b) {
         `- A pergunta da capa: ${b.hook}`,
         `- Resumo: ${b.summary}`,
         `- Para quem é: ${b.audience}`,
-        `- Capítulos: ${b.chapters.join('; ')}.`,
+        // A book with summaries lists each chapter on its own line, with what it teaches (04/12/2026).
+        ...(CHAPTER_SUMMARIES[b.slug]
+            ? ['- Capítulos, com o que cada um ensina:', ...b.chapters.map((chapter, index) => `  ${index + 1}. ${chapter}: ${CHAPTER_SUMMARIES[b.slug][index]}`)]
+            : [`- Capítulos: ${b.chapters.join('; ')}.`]),
         '',
     ]
     return lines.filter(line => line !== null).join('\n')
