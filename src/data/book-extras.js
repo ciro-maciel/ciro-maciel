@@ -19,9 +19,12 @@ export const BOOK_EXTRAS = {
         kit: { label: 'Kit online', detail: 'Pedidos prontos, o roteiro contra golpe e as configurações com a data', path: '/books/ia-no-dia-a-dia/kit' },
         // The kit's search, measured 23/11/2026 (gtm/metrics/dataforseo/volume-2026-11-23.md): "como usar o chatgpt", 6.600 a month.
         seo: {
+            book: {
+                title: 'IA no dia a dia: 8 coisas para usar IA no trabalho com segurança',
+            },
             kit: {
                 title: 'Como usar o ChatGPT e outras IAs: pedidos prontos para copiar',
-                description: 'Pedidos para preencher e colar no ChatGPT ou em outra IA, com o que conferir em cada pedido, o roteiro contra golpe e o que cada IA faz com as suas conversas.',
+                description: '10 pedidos grátis para preencher e colar no ChatGPT ou em outra IA, com o que conferir em cada pedido e o roteiro contra golpe.',
             },
         },
         kitParts: [
@@ -141,12 +144,12 @@ export const BOOK_EXTRAS = {
         seo: {
             book: {
                 title: 'IA na contabilidade: conciliação, Simples, prazos e sigilo',
-                description: 'E-book para contadores, técnicos e auxiliares: IA na conciliação, no Simples, na reforma e nos prazos, sem expor o cliente nem abrir mão da assinatura.',
+                description: '14 tarefas reais do mês contábil com IA, do extrato à DCTFWeb: o pedido testado e o erro da IA contado, com a norma e a data, sem expor o cliente.',
             },
             kit: {
                 // Test T004 (19/11/2026), as in the advocacia kit.
                 title: 'IA para contadores: 14 prompts grátis, testados, para copiar',
-                description: '14 prompts prontos para copiar: conciliação bancária, Simples, folha, nota fiscal com IBS e CBS, carta da Receita e IR, com o que conferir. Grátis.',
+                description: '14 prompts grátis para usar IA na contabilidade: conciliação, Simples, folha, nota fiscal com IBS e CBS, carta da Receita e IR, cada um com o que conferir.',
             },
         },
     },
@@ -187,12 +190,12 @@ export const BOOK_EXTRAS = {
         // the kit's own, kept from when the kit opened before the book (23/10/2026).
         seo: {
             book: {
-                title: 'Construir com IA: publicar, login, dados e cobrança',
+                title: 'Construir com IA: do protótipo ao sistema no ar em 15 passos',
                 description: 'Livro e kit para quem cria app e sistema com IA sem saber programar: publicar, domínio, login, dados, cobrança e o que conferir antes do primeiro usuário.',
             },
             kit: {
                 title: 'Kit online do Construir com IA: os prompts e a trilha dos 15 passos',
-                description: 'Os prompts do livro Construir com IA, preenchidos uma vez com o seu sistema, e a trilha dos 15 passos do protótipo ao sistema aberto ao público, com o que conferir em cada um.',
+                description: 'Os prompts do livro Construir com IA, grátis: preenchidos com o seu sistema, e a trilha dos 15 passos do protótipo ao sistema no ar, com o que conferir.',
             },
         },
     },
@@ -261,11 +264,11 @@ export const BOOK_EXTRAS = {
         // The book page from the book's KDP keywords (learning/do-primeiro-visitante-ao-cliente/KDP.md).
         seo: {
             book: {
-                title: 'Do primeiro visitante ao cliente: marketing com agentes de IA',
+                title: 'Do primeiro visitante ao cliente: 14 passos até o pós-venda',
                 description: 'Livro e kit para montar com agentes de IA o caminho do seu negócio: a página que diz o que você faz, o texto que a busca encontra, a newsletter, a conversa com quem chega e o pós-venda, medindo sem se enganar.',
             },
             kit: {
-                title: 'Kit online de Do primeiro visitante ao cliente: os prompts e a trilha',
+                title: 'Kit Do primeiro visitante ao cliente: 14 passos, grátis',
                 description: 'Os prompts do livro Do primeiro visitante ao cliente, preenchidos uma vez com o seu negócio, a trilha dos 14 passos da vitrine ao relacionamento, e os modelos para adaptar.',
             },
         },
@@ -313,11 +316,11 @@ export const BOOK_EXTRAS = {
         // The book page from the book's KDP keywords (learning/forward-deployed-marketer/KDP.md).
         seo: {
             book: {
-                title: 'Forward Deployed Marketer: a profissão que leva a IA ao marketing',
+                title: 'Forward Deployed Marketer: o guia da profissão em 19 capítulos',
                 description: 'Livro e kit sobre a profissão de Forward Deployed Marketer: entrar pela restrição real, descobrir o trabalho do time, construir a fatia fina, medir sem atribuição inventada, LGPD e aprovação, e o mercado no Brasil.',
             },
             kit: {
-                title: 'Kit online de Forward Deployed Marketer: os documentos da profissão',
+                title: 'Kit Forward Deployed Marketer: 19 documentos para preencher, grátis',
                 description: 'Os documentos do livro Forward Deployed Marketer, prontos para preencher: o escopo de uma página, o mapa das tarefas, a ficha da fatia fina, o plano de medida e os outros, com os recursos e as fontes.',
             },
         },
