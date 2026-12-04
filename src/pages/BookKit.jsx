@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from 'react'
+import { createContext, useContext, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useIsomorphicEffect, useMediaQuery } from '@mantine/hooks'
 import {
@@ -51,6 +51,7 @@ import { useSeoMeta } from '../hooks/use-seo-meta'
 import { kitSeo } from '../data/seo'
 import { NotFound } from './NotFound'
 import { bookBySlug } from '../data/catalog'
+import { makeStore } from '../lib/kit-store'
 import { bookHome, standInBook } from '../data/kit-book'
 import { GuideBand } from '../components/GuideBand'
 import ESC from '../data/kit-ia-no-escritorio'
@@ -92,24 +93,6 @@ const useKit = () => useContext(KitContext)
 // The icons a band may name, by name, so the data modules stay plain.
 const ICONS = { IconAlertTriangle, IconBuildingBank, IconBuildingStore, IconCashOff, IconCheck, IconFileText, IconMessageOff, IconPhoneCall, IconReceipt, IconScale, IconSearch, IconShieldCheck, IconTrash }
 
-const makeStore = prefix => ({
-    get(key, fallback) {
-        try {
-            const value = localStorage.getItem(`${prefix}:${key}`)
-            return value == null ? fallback : JSON.parse(value)
-        } catch {
-            return fallback
-        }
-    },
-    set(key, value) {
-        try {
-            localStorage.setItem(`${prefix}:${key}`, JSON.stringify(value))
-        } catch {
-            // Private window or blocked storage: the page works without it.
-        }
-    },
-})
-
 function usePersisted(key, fallback) {
     const store = makeStore(useKit().storage)
     // The fallback first, the saved value right after: the page is hydrated
@@ -117,14 +100,19 @@ function usePersisted(key, fallback) {
     // Read in the initializer, a reader with saved answers would hydrate a
     // tree different from the HTML. The layout effect runs before the paint.
     const [value, setValue] = useState(fallback)
-    useIsomorphicEffect(() => setValue(store.get(key, fallback)), [])
-    const update = next => {
-        setValue(prev => {
-            const resolved = typeof next === 'function' ? next(prev) : next
-            store.set(key, resolved)
-            return resolved
-        })
-    }
+    // The value a functional update builds on, current even between renders.
+    const current = useRef(fallback)
+    useIsomorphicEffect(() => {
+        const apply = next => {
+            current.current = next
+            setValue(next)
+        }
+        apply(store.get(key, fallback))
+        // Another part of the page that writes this key (the system typed once,
+        // read by every prompt) updates this one too, and this one, its own write.
+        return store.subscribe(key, apply)
+    }, [store.prefix, key])
+    const update = next => store.set(key, typeof next === 'function' ? next(current.current) : next)
     return [value, update]
 }
 
