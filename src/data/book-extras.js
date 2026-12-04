@@ -24,7 +24,7 @@ export const BOOK_EXTRAS = {
             },
             kit: {
                 title: 'Como usar o ChatGPT e outras IAs: pedidos prontos para copiar',
-                description: '10 pedidos grátis para preencher e colar no ChatGPT ou em outra IA, com o que conferir em cada pedido e o roteiro contra golpe.',
+                description: '14 pedidos grátis para preencher e colar no ChatGPT ou em outra IA, com o que conferir em cada pedido e o roteiro contra golpe.',
             },
         },
         kitParts: [
@@ -325,6 +325,27 @@ export const BOOK_EXTRAS = {
             },
         },
     },
+}
+
+// The date each e-book went on sale, as Amazon's Author Central shows it
+// (read on 04/12/2026), for the JSON-LD `datePublished` (data/seo.js bookLd).
+// A book not here gets no date: no guessed one.
+export const PUBLISHED = {
+    'ia-no-dia-a-dia': '2026-09-29',
+    'ia-por-dentro': '2026-10-01',
+    'ia-no-escritorio': '2026-10-03',
+    'ia-no-primeiro-trabalho': '2026-10-03',
+    'ia-no-pequeno-negocio': '2026-10-10',
+    'ia-no-atendimento-e-nas-vendas': '2026-10-10',
+    'ia-na-sala-de-aula': '2026-10-17',
+    'ia-na-contabilidade': '2026-10-17',
+    'ia-na-advocacia': '2026-10-24',
+    'construir-com-ia': '2026-10-24',
+    'feito-para-agentes': '2026-11-01',
+    'one-person-business': '2026-11-01',
+    'do-primeiro-visitante-ao-cliente': '2026-11-07',
+    'forward-deployed-engineer': '2026-11-07',
+    'forward-deployed-marketer': '2026-11-14',
 }
 
 export const amazonSearch = book => `https://www.amazon.com.br/s?k=${encodeURIComponent(`${book.title} ${book.author}`)}&i=digital-text`

@@ -13,7 +13,7 @@
  * rating, no claim the book does not make.
  */
 import BOOKS from './books.json'
-import { BOOK_EXTRAS, SERIES } from './book-extras.js'
+import { BOOK_EXTRAS, PUBLISHED, SERIES } from './book-extras.js'
 import { ALTERNATIVES } from './alternatives.js'
 import { AWESOME } from './awesome.js'
 import { MCP } from './mcp.js'
@@ -140,7 +140,23 @@ export function bookLd(book) {
         position: book.volume,
         isPartOf: { '@type': 'BookSeries', '@id': `${SITE_URL}/books#series`, name: SERIES.name, url: absolute('/books') },
         audience: { '@type': 'Audience', audienceType: book.audience },
+        ...(PUBLISHED[book.slug] ? { datePublished: PUBLISHED[book.slug] } : {}),
         ...(amazon ? { sameAs: [amazon] } : {}),
+    }
+}
+
+/** A free guide's page, tied to its book the way kitLd ties the kit. */
+export function guideLd(guide) {
+    return {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: guide.title,
+        url: absolute(`/books/${guide.book}/guides/${guide.slug}`),
+        inLanguage: 'pt-BR',
+        description: guideSeo(guide).description,
+        author: PERSON,
+        about: { '@id': `${absolute(`/books/${guide.book}`)}#book` },
+        isPartOf: { '@type': 'WebSite', name: AUTHOR, url: SITE_URL },
     }
 }
 

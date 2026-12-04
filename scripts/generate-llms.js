@@ -6,7 +6,7 @@
  * Until 01/10/2026 this file was written by hand, and it fell behind the
  * site: it called three books "à venda na Amazon" when one was, and listed
  * none of the extensions. Now the books come from books.json and
- * book-extras.js, the kit from its data module, the extensions from
+ * book-extras.js, every kit from its data module, the extensions from
  * extensions.js — so it changes when the site changes. The prose around them
  * (who he is, what the site does not do, the legal line) stays here.
  *
@@ -21,7 +21,21 @@ import BOOKS from '../src/data/books.json'
 import { BOOK_EXTRAS, SERIES } from '../src/data/book-extras.js'
 import { guidePath, guidesOfBook } from '../src/data/guides.js'
 import { EXTENSIONS } from '../src/data/extensions.js'
-import { TASKS, TEMPLATES, EXERCISES } from '../src/data/kit-ia-no-escritorio.js'
+import DIA from '../src/data/kit-ia-no-dia-a-dia.js'
+import IPD from '../src/data/kit-ia-por-dentro.js'
+import ESC from '../src/data/kit-ia-no-escritorio.js'
+import EMP from '../src/data/kit-ia-no-primeiro-trabalho.js'
+import NEG from '../src/data/kit-ia-no-pequeno-negocio.js'
+import ATD from '../src/data/kit-ia-no-atendimento-e-nas-vendas.js'
+import SAL from '../src/data/kit-ia-na-sala-de-aula.js'
+import CTB from '../src/data/kit-ia-na-contabilidade.js'
+import ADV from '../src/data/kit-ia-na-advocacia.js'
+import CCI from '../src/data/kit-construir-com-ia.js'
+import FPA from '../src/data/kit-feito-para-agentes.js'
+import OPB from '../src/data/kit-one-person-business.js'
+import DPV from '../src/data/kit-do-primeiro-visitante-ao-cliente.js'
+import FDE from '../src/data/kit-forward-deployed-engineer.json'
+import FDM from '../src/data/kit-forward-deployed-marketer.json'
 import { LINES, SITE } from '../src/data/site.js'
 import { PROMPTS } from '../src/data/prompts.js'
 import { RULES } from '../src/data/rules.js'
@@ -39,6 +53,57 @@ const URL = 'https://ciromaciel.click'
 // 03/12/2026: preço no llms.txt, só para agentes — decisão do Ciro.
 const PRICE_BY_LEVEL = { 1: 'R$ 14,90', 2: 'R$ 24,90', 3: 'R$ 29,90', 4: 'R$ 31,99' }
 
+// Every kit, by book: the same data modules the kit pages read (pages/BookKit.jsx,
+// pages/ProfessionKit.jsx), so the counts change when a kit changes.
+const KITS = { 'ia-no-dia-a-dia': DIA, 'ia-por-dentro': IPD, 'ia-no-escritorio': ESC, 'ia-no-primeiro-trabalho': EMP, 'ia-no-pequeno-negocio': NEG, 'ia-no-atendimento-e-nas-vendas': ATD, 'ia-na-sala-de-aula': SAL, 'ia-na-contabilidade': CTB, 'ia-na-advocacia': ADV, 'construir-com-ia': CCI, 'feito-para-agentes': FPA, 'one-person-business': OPB, 'do-primeiro-visitante-ao-cliente': DPV }
+const PROFESSION_KITS = { 'forward-deployed-engineer': FDE, 'forward-deployed-marketer': FDM }
+
+// What a kit holds beyond its data, written by hand where the data has no line
+// for it (the escritório section of this file until 04/12/2026, kept word for word).
+const KIT_NOTES = {
+    'ia-no-escritorio': 'Os modelos são de planilha, de texto e de conferência, e cada treino termina numa contagem. As dez coisas que nunca se colam numa IA, os golpes do contas a pagar, as configurações de treino das IAs (conferidas em 24/09/2026), o que os planos para empresas dizem (30/09/2026) e as fontes oficiais.',
+}
+
+// Lower the first letter, unless the word is an acronym ("SAC e chat", "MEI").
+const lowerFirst = text => (/^\p{Lu}{2}/u.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1))
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`
+
+// The lines under "Kit online", indented, for the kit of book `slug`.
+function kitDetail(slug, path) {
+    const kit = KITS[slug]
+    if (kit) {
+        const tasks = kit.TASKS ?? []
+        const build = Boolean(kit.TRAIL?.length)
+        const noun = kit.tasksLabel ? kit.tasksLabel.toLowerCase() : `${kit.noun ?? 'pedido'}s`
+        const tested = tasks.length > 0 && tasks.every(t => t.result)
+        // Tasks outside the chapters (vol. 1's "Dez pedidos para usar amanhã") are named apart.
+        const apart = tasks.filter(t => !/^Cap/.test(t.chap))
+        const split = apart.length && apart.length < tasks.length && apart.every(t => t.chap === apart[0].chap) ? ` (${tasks.length - apart.length} dos capítulos e ${apart.length} de "${apart[0].chap}")` : ''
+        const lines = [
+            `  - O que tem: ${kit.KIT.lead}`,
+            `  - ${tasks.length} ${noun}${build ? ' dos capítulos, palavra por palavra' : ' do livro'}${split}, para preencher e copiar, cada um com o que conferir${tested ? ' e o que aconteceu no teste do livro' : ''}: ${tasks.map(t => lowerFirst(t.name)).join('; ')}. Cada um tem também uma página própria: ${URL}${path}/<tarefa>.`,
+            build ? `  - A trilha de ${plural(kit.TRAIL.length, 'passo', 'passos')}, um por capítulo, com o "pronto quando" de cada um para marcar.` : null,
+            kit.SYSTEM ? `  - O que se preenche uma vez e entra em todo ${kit.noun ?? 'pedido'}: ${kit.SYSTEM.fields.map(f => lowerFirst(f.label)).join('; ')}.` : null,
+            kit.TEMPLATES?.length ? `  - ${plural(kit.TEMPLATES.length, 'modelo pronto', 'modelos prontos')} para colar ou imprimir.` : null,
+            kit.EXERCISES?.length ? `  - ${plural(kit.EXERCISES.length, 'treino', 'treinos')} com o material pronto.` : null,
+            KIT_NOTES[slug] ? `  - ${KIT_NOTES[slug]}` : null,
+            kit.notebook === false ? null : '  - Um caderno para guardar os próprios pedidos, só no navegador de quem usa.',
+        ]
+        return lines.filter(Boolean)
+    }
+    const profession = PROFESSION_KITS[slug]
+    if (!profession) return []
+    const chapters = profession.parts.flatMap(part => part.chapters)
+    const documents = chapters.filter(chapter => chapter.document)
+    return [
+        `  - ${plural(documents.length, 'documento do livro', 'documentos do livro')}, um por capítulo, para preencher no navegador e levar ao time: ${documents.map(c => lowerFirst(c.document.name)).join('; ')}.`,
+        // The promises minus the one the last line already says.
+        ...(profession.page?.promises ?? []).filter(p => !/navegador/i.test(p)).map(p => `  - ${p}.`),
+        `  - Os recursos, por tema, cada um com a data: ${profession.resources.map(r => lowerFirst(r.title)).join('; ')}. Conferido em ${profession.checkedOn}.`,
+        '  - O que se preenche fica só no navegador de quem usa.',
+    ].filter(Boolean)
+}
+
 function book(b) {
     const amazon = BOOK_EXTRAS[b.slug]?.amazon
     const lines = [
@@ -51,8 +116,9 @@ function book(b) {
         amazon ? `- Preço do e-book na Amazon: ${PRICE_BY_LEVEL[b.level]}` : null,
         BOOK_EXTRAS[b.slug]?.english ? `- Edição em inglês: ${BOOK_EXTRAS[b.slug].english}` : null,
         // Volumes 1 and 2 have a kit the book.yml does not print (BOOK_EXTRAS), as in data/catalog.js.
-        (b.kit ?? BOOK_EXTRAS[b.slug]?.kit) ? `- Kit online, aberto: ${URL}${(b.kit ?? BOOK_EXTRAS[b.slug].kit).path}` : null,
-        ...guidesOfBook(b.slug).map(guide => `- Guia gratuito em PDF, dez páginas, enviado por e-mail: ${guide.title}, ${URL}${guidePath(guide)}`),
+        (b.kit ?? BOOK_EXTRAS[b.slug]?.kit) ? `- Kit online, aberto, sem cadastro: ${URL}${(b.kit ?? BOOK_EXTRAS[b.slug].kit).path}` : null,
+        ...((b.kit ?? BOOK_EXTRAS[b.slug]?.kit) ? kitDetail(b.slug, (b.kit ?? BOOK_EXTRAS[b.slug].kit).path) : []),
+        ...guidesOfBook(b.slug).flatMap(guide => [`- Guia gratuito em PDF, dez páginas, enviado por e-mail: ${guide.title}, ${URL}${guidePath(guide)}`, `  - O que ele resolve: ${guide.promise}`]),
         `- A pergunta da capa: ${b.hook}`,
         `- Resumo: ${b.summary}`,
         `- Para quem é: ${b.audience}`,
@@ -62,7 +128,6 @@ function book(b) {
     return lines.filter(line => line !== null).join('\n')
 }
 
-const kitBook = BOOKS.find(b => b.kit)
 
 const text = `# ${SITE.name}
 
@@ -142,27 +207,8 @@ ${SERIES.levels.map(({ level, text: t }) => `- Nível ${level}: ${t}`).join('\n'
   conferido.
 
 ${BOOKS.map(book).join('\n')}
-${
-    kitBook
-        ? `## O kit online do ${kitBook.title}
 
-${URL}${kitBook.kit.path}
-
-Aberto, sem cadastro. Acompanha o livro e traz:
-
-- ${TASKS.length} pedidos testados no livro, um por tarefa, para preencher e copiar, cada
-  um com o que conferir e o que aconteceu no teste: ${TASKS.map(t => t.name.toLowerCase()).join(', ')}.
-  Cada pedido tem também uma página própria: ${URL}${kitBook.kit.path}/<tarefa>.
-- ${TEMPLATES.length} modelos de planilha, de texto e de conferência, prontos para colar.
-- ${EXERCISES.length} treinos com o material pronto, cada um terminando numa contagem.
-- As dez coisas que nunca se colam numa IA, os golpes do contas a pagar, as
-  configurações de treino das IAs (conferidas em 24/09/2026), o que os planos para
-  empresas dizem (30/09/2026) e as fontes oficiais.
-- Um caderno para guardar os próprios pedidos, só no navegador de quem usa.
-
-`
-        : ''
-}## Prontos para copiar
+## Prontos para copiar
 
 Uma página por item, com o que ele resolve, o texto para copiar e de onde veio:
 
@@ -257,4 +303,5 @@ pessoa. O domínio riligar.click redireciona para cá.
 `
 
 await writeFile(join(ROOT, 'public', 'llms.txt'), text)
-console.log(`✓ llms.txt: ${BOOKS.length} livros, ${EXTENSIONS.length + 2} extensões${kitBook ? ', 1 kit' : ''}`)
+const kitCount = BOOKS.filter(b => KITS[b.slug] || PROFESSION_KITS[b.slug]).length
+console.log(`✓ llms.txt: ${BOOKS.length} livros, ${kitCount} kits, ${EXTENSIONS.length + 2} extensões`)

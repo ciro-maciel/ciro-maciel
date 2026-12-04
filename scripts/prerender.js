@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 import BOOKS_JSON from '../src/data/books.json'
 import { BOOK_EXTRAS, SERIES, amazonSearch } from '../src/data/book-extras.js'
 import { GUIDES, guidePath } from '../src/data/guides.js'
-import { AUTHOR, SITE_URL, guideSeo, bookLd, bookSeo, booksSeo, breadcrumbLd, clip, kitLd, kitSeo, kitTaskSeo, sharedTaskNames, seriesLd, snippetIndexSeo, snippetLd, snippetSeo, alternativeSeo, alternativesIndexSeo, awesomeSeo, awesomeListSeo, appLd, faqLd, mcpIndexSeo, mcpSeo, mcpLd } from '../src/data/seo.js'
+import { AUTHOR, SITE_URL, guideSeo, guideLd, bookLd, bookSeo, booksSeo, breadcrumbLd, clip, kitLd, kitSeo, kitTaskSeo, sharedTaskNames, seriesLd, snippetIndexSeo, snippetLd, snippetSeo, alternativeSeo, alternativesIndexSeo, awesomeSeo, awesomeListSeo, appLd, faqLd, mcpIndexSeo, mcpSeo, mcpLd } from '../src/data/seo.js'
 import ESC from '../src/data/kit-ia-no-escritorio.js'
 import EMP from '../src/data/kit-ia-no-primeiro-trabalho.js'
 import ATD from '../src/data/kit-ia-no-atendimento-e-nas-vendas.js'
@@ -537,7 +537,7 @@ function guidePage(guide) {
     const book = BOOKS.find(item => item.slug === guide.book)
     return {
         seo: guideSeo(guide),
-        ld: [breadcrumbLd([HOME_CRUMB, BOOKS_CRUMB, { name: book.title, path: `/books/${book.slug}` }, { name: guide.title, path: guidePath(guide) }])],
+        ld: [guideLd(guide), breadcrumbLd([HOME_CRUMB, BOOKS_CRUMB, { name: book.title, path: `/books/${book.slug}` }, { name: guide.title, path: guidePath(guide) }])],
         body: [
             `<p>${link(`/books/${book.slug}`, `Do livro ${book.title} · Volume ${book.volume}`)}</p>`,
             `<h1>${escape(guide.title)}</h1>`,
