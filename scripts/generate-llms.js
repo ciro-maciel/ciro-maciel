@@ -35,6 +35,7 @@ import CCI from '../src/data/kit-construir-com-ia.js'
 import FPA from '../src/data/kit-feito-para-agentes.js'
 import OPB from '../src/data/kit-one-person-business.js'
 import DPV from '../src/data/kit-do-primeiro-visitante-ao-cliente.js'
+import VIB from '../src/data/kit-vibe-coding.js'
 import FDE from '../src/data/kit-forward-deployed-engineer.json'
 import FDM from '../src/data/kit-forward-deployed-marketer.json'
 import { LINES, SITE } from '../src/data/site.js'
@@ -56,7 +57,7 @@ const PRICE_BY_LEVEL = { 1: 'R$ 14,90', 2: 'R$ 24,90', 3: 'R$ 29,90', 4: 'R$ 31,
 
 // Every kit, by book: the same data modules the kit pages read (pages/BookKit.jsx,
 // pages/ProfessionKit.jsx), so the counts change when a kit changes.
-const KITS = { 'ia-no-dia-a-dia': DIA, 'ia-por-dentro': IPD, 'ia-no-escritorio': ESC, 'ia-no-primeiro-trabalho': EMP, 'ia-no-pequeno-negocio': NEG, 'ia-no-atendimento-e-nas-vendas': ATD, 'ia-na-sala-de-aula': SAL, 'ia-na-contabilidade': CTB, 'ia-na-advocacia': ADV, 'construir-com-ia': CCI, 'feito-para-agentes': FPA, 'one-person-business': OPB, 'do-primeiro-visitante-ao-cliente': DPV }
+const KITS = { 'ia-no-dia-a-dia': DIA, 'ia-por-dentro': IPD, 'ia-no-escritorio': ESC, 'ia-no-primeiro-trabalho': EMP, 'ia-no-pequeno-negocio': NEG, 'ia-no-atendimento-e-nas-vendas': ATD, 'ia-na-sala-de-aula': SAL, 'ia-na-contabilidade': CTB, 'ia-na-advocacia': ADV, 'construir-com-ia': CCI, 'feito-para-agentes': FPA, 'one-person-business': OPB, 'do-primeiro-visitante-ao-cliente': DPV, 'vibe-coding': VIB }
 const PROFESSION_KITS = { 'forward-deployed-engineer': FDE, 'forward-deployed-marketer': FDM }
 
 // What a kit holds beyond its data, written by hand where the data has no line

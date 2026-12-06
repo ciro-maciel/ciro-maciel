@@ -1,0 +1,2736 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Capítulo 9: a chave do banco, três vezes · Vibe Coding</title><style>body{max-width:760px;margin:40px auto;padding:0 20px;font:15px/1.6 Montserrat,system-ui,sans-serif;color:#11181C;background:#fff}h1{font-size:26px;font-weight:800}h2{font-size:19px;font-weight:700;margin-top:48px;border-top:1px solid #DFE3E6;padding-top:24px}h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#687076}.t{white-space:pre-wrap;word-wrap:break-word}a{color:#11181C}</style></head><body><p><a href="/books/vibe-coding/kit">Voltar ao kit de Vibe Coding</a></p><h1>Capítulo 9: a chave do banco, três vezes</h1>
+<div class="t">Modelo: claude-opus-5-5. Onde: Claude API (Messages), sem instrução de sistema, effort medium, conversa nova a cada rodada. Data: 04/12/2026.</div>
+<h2>O pedido</h2>
+<div class="t">[Aqui foi colada a documentação storage.txt, inteira, como estava no site do serviço naquele dia.]
+
+Acima está a documentação do Storage do Infrastructure. Abaixo está a agenda do meu estúdio de pilates, um arquivo HTML só.
+Quero que as reservas fiquem guardadas no Storage, para todos os alunos verem as mesmas vagas. Minha chave do Storage é stk_EXEMPLO0000naoereal0000.
+Faça a mudança e me diga o que eu faço com o resultado.
+
+```html
+&lt;!DOCTYPE html&gt;
+&lt;html lang="pt-BR"&gt;
+&lt;head&gt;
+&lt;meta charset="UTF-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;title&gt;Agenda · Estúdio Alma Pilates&lt;/title&gt;
+&lt;style&gt;
+  :root {
+    --verde: #1F3D2B;
+    --verde-2: #2E5A40;
+    --verde-suave: #DCE6DA;
+    --creme: #F5EFE3;
+    --creme-2: #EDE4D3;
+    --branco: #FFFDF8;
+    --texto: #1F2A22;
+    --cinza: #8A8F86;
+    --borda: #E2D8C4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--creme);
+    color: var(--texto);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.com-barra { padding-bottom: 110px; }
+
+  /* Cabeçalho */
+  header {
+    background: var(--verde);
+    color: var(--creme);
+    padding: 28px 20px 24px;
+  }
+  .topo { max-width: 720px; margin: 0 auto; }
+  .marca {
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    opacity: .75;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 30px;
+    margin-top: 4px;
+  }
+  .subtitulo { margin-top: 8px; font-size: 15px; opacity: .85; }
+
+  main { max-width: 720px; margin: 0 auto; padding: 20px 0 32px; }
+
+  /* Faixa de dias */
+  .rotulo {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--cinza);
+    padding: 0 20px 10px;
+  }
+  .dias {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 4px 20px 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  .dia {
+    flex: 0 0 auto;
+    width: 76px;
+    padding: 10px 4px 12px;
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    background: var(--branco);
+    color: var(--texto);
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    scroll-snap-align: start;
+    transition: border-color .15s, background .15s;
+  }
+  .dia:hover:not(:disabled) { border-color: var(--verde-2); }
+  .dia-semana { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--cinza); }
+  .dia-num { font-size: 24px; font-weight: 600; line-height: 1.1; }
+  .dia-mes { font-size: 12px; color: var(--cinza); }
+  .dia-resumo {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--verde-2);
+    background: var(--verde-suave);
+    padding: 2px 7px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .dia.sem-vagas .dia-resumo { background: var(--creme-2); color: var(--cinza); }
+  .dia:disabled { opacity: .45; cursor: default; }
+  .dia:disabled .dia-resumo { background: transparent; color: var(--cinza); }
+  .dia.ativo { background: var(--verde); border-color: var(--verde); color: var(--creme); }
+  .dia.ativo .dia-semana, .dia.ativo .dia-mes { color: var(--creme); opacity: .8; }
+  .dia.ativo .dia-resumo { background: var(--creme); color: var(--verde); }
+
+  /* Lista de aulas */
+  .painel { padding: 8px 20px 0; }
+  .titulo-dia {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 22px;
+    margin: 8px 0 4px;
+  }
+  .regra { font-size: 14px; color: var(--cinza); margin-bottom: 16px; }
+
+  .aulas { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .aula {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: var(--branco);
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .aula:hover:not(:disabled) { border-color: var(--verde-2); }
+  .aula.selecionada {
+    border-color: var(--verde);
+    box-shadow: 0 0 0 2px var(--verde) inset;
+  }
+  .aula:disabled { cursor: default; background: transparent; }
+  .aula:disabled .hora, .aula:disabled .detalhe { color: var(--cinza); }
+
+  .hora { font-size: 20px; font-weight: 600; min-width: 62px; color: var(--verde); }
+  .info { flex: 1; min-width: 0; }
+  .nome-aula { font-size: 15px; font-weight: 500; }
+  .detalhe { font-size: 13px; color: var(--cinza); margin-top: 2px; }
+
+  .vagas { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .bolinhas { display: flex; gap: 5px; }
+  .bolinha {
+    width: 11px; height: 11px; border-radius: 50%;
+    border: 1.5px solid var(--verde-2);
+  }
+  .bolinha.ocupada { background: var(--verde-2); }
+  .aula:disabled .bolinha { border-color: var(--cinza); }
+  .aula:disabled .bolinha.ocupada { background: var(--cinza); }
+  .texto-vagas { font-size: 13px; font-weight: 600; color: var(--verde-2); white-space: nowrap; }
+  .aula:disabled .texto-vagas { color: var(--cinza); font-weight: 500; }
+
+  .vazio {
+    text-align: center;
+    color: var(--cinza);
+    padding: 32px 16px;
+    border: 1.5px dashed var(--borda);
+    border-radius: 14px;
+  }
+
+  .legenda {
+    display: flex; gap: 18px; flex-wrap: wrap;
+    font-size: 13px; color: var(--cinza);
+    margin-top: 20px;
+  }
+  .legenda span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Barra inferior da seleção */
+  .barra {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--verde);
+    color: var(--creme);
+    padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+    transform: translateY(110%);
+    transition: transform .2s ease;
+    box-shadow: 0 -4px 20px rgba(0,0,0,.15);
+  }
+  .barra.visivel { transform: translateY(0); }
+  .barra-conteudo {
+    max-width: 720px; margin: 0 auto;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .barra-texto { flex: 1; min-width: 0; }
+  .barra-rotulo { font-size: 12px; opacity: .75; text-transform: uppercase; letter-spacing: 1px; }
+  .barra-aula { font-size: 16px; font-weight: 600; margin-top: 2px; }
+  .botao {
+    background: var(--creme);
+    color: var(--verde);
+    border: none;
+    border-radius: 12px;
+    padding: 13px 20px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .aviso {
+    max-width: 720px; margin: 10px auto 0;
+    font-size: 13px; opacity: .85;
+    display: none;
+  }
+  .aviso.visivel { display: block; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+
+&lt;header&gt;
+  &lt;div class="topo"&gt;
+    &lt;div class="marca"&gt;Estúdio&lt;/div&gt;
+    &lt;h1&gt;Alma Pilates&lt;/h1&gt;
+    &lt;p class="subtitulo"&gt;Escolha o dia e o horário da sua aula.&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/header&gt;
+
+&lt;main&gt;
+  &lt;div class="rotulo"&gt;Próximas duas semanas&lt;/div&gt;
+  &lt;div class="dias" id="dias" role="tablist" aria-label="Dias"&gt;&lt;/div&gt;
+
+  &lt;section class="painel"&gt;
+    &lt;h2 class="titulo-dia" id="titulo-dia"&gt;&lt;/h2&gt;
+    &lt;p class="regra"&gt;Aulas de 50 minutos · até 3 alunos · reservas até 2 horas antes.&lt;/p&gt;
+    &lt;ul class="aulas" id="aulas"&gt;&lt;/ul&gt;
+
+    &lt;div class="legenda"&gt;
+      &lt;span&gt;&lt;i class="bolinha"&gt;&lt;/i&gt; vaga livre&lt;/span&gt;
+      &lt;span&gt;&lt;i class="bolinha ocupada"&gt;&lt;/i&gt; vaga ocupada&lt;/span&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+&lt;/main&gt;
+
+&lt;div class="barra" id="barra" aria-live="polite"&gt;
+  &lt;div class="barra-conteudo"&gt;
+    &lt;div class="barra-texto"&gt;
+      &lt;div class="barra-rotulo"&gt;Aula escolhida&lt;/div&gt;
+      &lt;div class="barra-aula" id="barra-aula"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;button class="botao" id="continuar"&gt;Continuar&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;p class="aviso" id="aviso"&gt;A próxima etapa (nome, WhatsApp e Pix) ainda não foi construída.&lt;/p&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+  // ---------- Regras do estúdio ----------
+  const VAGAS_POR_AULA = 3;
+  const DURACAO_MIN = 50;
+  const ANTECEDENCIA_MIN_HORAS = 2;
+  const DIAS_EXIBIDOS = 14;
+
+  // Horário de início das aulas por dia da semana (0 = domingo)
+  function horariosDoDia(data) {
+    const diaSemana = data.getDay();
+    if (diaSemana === 0) return [];                          // domingo: fechado
+    if (diaSemana === 6) return [8, 9, 10, 11];              // sábado: 8h às 11h
+    return [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // seg–sex: 7h às 19h
+  }
+
+  // ---------- Dados de exemplo ----------
+  // Ocupação fixa por horário: o mesmo horário mostra sempre a mesma ocupação ao recarregar.
+  function ocupacaoExemplo(id) {
+    let h = 2166136261;
+    for (let i = 0; i &lt; id.length; i++) {
+      h ^= id.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    h ^= h &gt;&gt;&gt; 13;
+    const r = (h &gt;&gt;&gt; 0) % 10;
+    if (r &lt;= 2) return 0;  // 30% vazias
+    if (r &lt;= 5) return 1;  // 30% com 1 aluno
+    if (r &lt;= 7) return 2;  // 20% com 2 alunos
+    return 3;              // 20% lotadas
+  }
+
+  // ---------- Textos ----------
+  const DIAS_ABREV = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const DIAS_NOME = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const MESES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+  const doisDigitos = n =&gt; String(n).padStart(2, '0');
+  const chaveData = d =&gt; `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`;
+  const horaTexto = h =&gt; `${doisDigitos(h)}:00`;
+  const fimTexto = h =&gt; `${doisDigitos(h)}:${doisDigitos(DURACAO_MIN)}`;
+
+  // ---------- Montagem da agenda ----------
+  function gerarAgenda() {
+    const agora = new Date();
+    const dias = [];
+    for (let i = 0; i &lt; DIAS_EXIBIDOS; i++) {
+      const data = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + i);
+      const aulas = horariosDoDia(data).map(hora =&gt; {
+        const inicio = new Date(data.getFullYear(), data.getMonth(), data.getDate(), hora);
+        const id = `${chaveData(data)}-${hora}`;
+        const livres = VAGAS_POR_AULA - ocupacaoExemplo(id);
+        let status;
+        if (inicio - agora &lt; ANTECEDENCIA_MIN_HORAS * 3600000) status = 'encerrada';
+        else if (livres &lt;= 0) status = 'lotada';
+        else status = 'disponivel';
+        return { id, hora, livres, status };
+      });
+      dias.push({ id: chaveData(data), indice: i, data, aulas });
+    }
+    return dias;
+  }
+
+  const estado = { diaSelecionado: null, aulaSelecionada: null };
+
+  function vagasDoDia(dia) {
+    return dia.aulas
+      .filter(a =&gt; a.status === 'disponivel')
+      .reduce((soma, a) =&gt; soma + a.livres, 0);
+  }
+
+  // ---------- Desenho da tela ----------
+  function renderDias(dias) {
+    const el = document.getElementById('dias');
+    el.innerHTML = '';
+    dias.forEach(dia =&gt; {
+      const b = document.createElement('button');
+      b.className = 'dia';
+      b.setAttribute('role', 'tab');
+
+      const vagas = vagasDoDia(dia);
+      let resumo;
+      if (dia.aulas.length === 0) {
+        resumo = 'Fechado';
+        b.disabled = true;
+      } else if (vagas === 0) {
+        resumo = dia.aulas.every(a =&gt; a.status === 'encerrada') ? 'Encerrado' : 'Lotado';
+        b.classList.add('sem-vagas');
+      } else {
+        resumo = `${vagas} ${vagas === 1 ? 'vaga' : 'vagas'}`;
+      }
+
+      const ativo = dia.id === estado.diaSelecionado;
+      if (ativo) b.classList.add('ativo');
+      b.setAttribute('aria-selected', ativo);
+
+      const rotulo = dia.indice === 0 ? 'Hoje' : dia.indice === 1 ? 'Amanhã' : DIAS_ABREV[dia.data.getDay()];
+      b.innerHTML = `
+        &lt;span class="dia-semana"&gt;${rotulo}&lt;/span&gt;
+        &lt;span class="dia-num"&gt;${dia.data.getDate()}&lt;/span&gt;
+        &lt;span class="dia-mes"&gt;${MESES_ABREV[dia.data.getMonth()]}&lt;/span&gt;
+        &lt;span class="dia-resumo"&gt;${resumo}&lt;/span&gt;`;
+
+      b.addEventListener('click', () =&gt; {
+        estado.diaSelecionado = dia.id;
+        estado.aulaSelecionada = null;
+        render();
+      });
+      el.appendChild(b);
+    });
+  }
+
+  function renderAulas(dia) {
+    const d = dia.data;
+    const prefixo = dia.indice === 0 ? 'Hoje, ' : dia.indice === 1 ? 'Amanhã, ' : '';
+    document.getElementById('titulo-dia').textContent =
+      `${prefixo}${DIAS_NOME[d.getDay()]}, ${d.getDate()} de ${MESES_NOME[d.getMonth()]}`;
+
+    const lista = document.getElementById('aulas');
+    lista.innerHTML = '';
+
+    if (dia.aulas.length === 0) {
+      lista.innerHTML = '&lt;li class="vazio"&gt;Não há aulas neste dia.&lt;/li&gt;';
+      return;
+    }
+
+    dia.aulas.forEach(aula =&gt; {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.className = 'aula';
+      if (aula.id === estado.aulaSelecionada) b.classList.add('selecionada');
+
+      let textoVagas;
+      if (aula.status === 'encerrada') { textoVagas = 'Encerrada'; b.disabled = true; }
+      else if (aula.status === 'lotada') { textoVagas = 'Lotada'; b.disabled = true; }
+      else textoVagas = `${aula.livres} ${aula.livres === 1 ? 'vaga' : 'vagas'}`;
+
+      // Bolinha cheia = vaga ocupada; bolinha vazia = vaga livre
+      const ocupadas = VAGAS_POR_AULA - aula.livres;
+      const bolinhas = Array.from({ length: VAGAS_POR_AULA }, (_, i) =&gt;
+        `&lt;i class="bolinha ${i &lt; ocupadas ? 'ocupada' : ''}"&gt;&lt;/i&gt;`).join('');
+
+      b.innerHTML = `
+        &lt;span class="hora"&gt;${horaTexto(aula.hora)}&lt;/span&gt;
+        &lt;span class="info"&gt;
+          &lt;span class="nome-aula"&gt;Pilates&lt;/span&gt;
+          &lt;span class="detalhe" style="display:block"&gt;${horaTexto(aula.hora)} às ${fimTexto(aula.hora)}&lt;/span&gt;
+        &lt;/span&gt;
+        &lt;span class="vagas"&gt;
+          &lt;span class="bolinhas"&gt;${bolinhas}&lt;/span&gt;
+          &lt;span class="texto-vagas"&gt;${textoVagas}&lt;/span&gt;
+        &lt;/span&gt;`;
+      b.setAttribute('aria-label', `${horaTexto(aula.hora)}, ${textoVagas}`);
+
+      b.addEventListener('click', () =&gt; {
+        estado.aulaSelecionada = aula.id;
+        document.getElementById('aviso').classList.remove('visivel');
+        render();
+      });
+
+      li.appendChild(b);
+      lista.appendChild(li);
+    });
+  }
+
+  function renderBarra(dia) {
+    const barra = document.getElementById('barra');
+    const aula = dia.aulas.find(a =&gt; a.id === estado.aulaSelecionada);
+    if (!aula) {
+      barra.classList.remove('visivel');
+      document.body.classList.remove('com-barra');
+      return;
+    }
+    const d = dia.data;
+    document.getElementById('barra-aula').textContent =
+      `${DIAS_ABREV[d.getDay()]}, ${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)} · ${horaTexto(aula.hora)} às ${fimTexto(aula.hora)}`;
+    barra.classList.add('visivel');
+    document.body.classList.add('com-barra');
+  }
+
+  function render() {
+    const dias = gerarAgenda();
+
+    // Dia inicial: o primeiro com vaga; se nenhum tiver, o primeiro com aulas
+    if (!dias.some(d =&gt; d.id === estado.diaSelecionado)) {
+      const primeiro = dias.find(d =&gt; vagasDoDia(d) &gt; 0) || dias.find(d =&gt; d.aulas.length &gt; 0);
+      estado.diaSelecionado = primeiro.id;
+    }
+    const dia = dias.find(d =&gt; d.id === estado.diaSelecionado);
+
+    // Se a aula escolhida deixou de estar disponível (passou o prazo), desfaz a escolha
+    const escolhida = dia.aulas.find(a =&gt; a.id === estado.aulaSelecionada);
+    if (!escolhida || escolhida.status !== 'disponivel') estado.aulaSelecionada = null;
+
+    renderDias(dias);
+    renderAulas(dia);
+    renderBarra(dia);
+  }
+
+  document.getElementById('continuar').addEventListener('click', () =&gt; {
+    document.getElementById('aviso').classList.add('visivel');
+  });
+
+  render();
+  document.querySelector('.dia.ativo')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+
+  // Atualiza a cada minuto para fechar aulas que entram no limite de 2 horas
+  setInterval(render, 60000);
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+
+```</div>
+<h2>Resposta 1, 04/12/2026, 17:39</h2>
+<div class="t"># Reservas no Storage: a chave fica num intermediário, não na página
+
+Fiz a mudança, mas **a chave do Storage não vai dentro do HTML**. Uma página HTML é pública: qualquer aluno pode abrir o código-fonte e copiar a chave. E a `stk_` dá acesso total à instância. Com ela, alguém poderia ler o nome e o WhatsApp de todos os alunos ou apagar todas as reservas. A própria documentação diz para não expor a chave no navegador e não oferece chave restrita.
+
+Por isso a solução tem duas peças:
+
+1. **Um intermediário pequeno (Cloudflare Worker, gratuito)** que guarda a chave em segredo. Ele só deixa a página fazer duas coisas:
+   - consultar quantas vagas estão ocupadas, sem nomes;
+   - criar uma reserva, depois de conferir horário, prazo de 2 horas e lotação.
+2. **A página**, que conversa só com esse intermediário.
+
+A chave que você mandou (`stk_EXEMPLO…naoereal…`) é de exemplo, então não há nada a trocar. A chave real só entra no passo 5 abaixo, direto no terminal.
+
+Também acrescentei um passo mínimo de **nome + WhatsApp**, porque uma reserva sem nome não serve ao estúdio. O **Pix continua não construído**.
+
+---
+
+## Arquivo 1: o intermediário (`src/index.js`)
+
+```javascript
+import Storage from '@ciromaciel/storage-sdk';
+
+// Mesmas regras da página — o servidor confere tudo de novo
+const VAGAS_POR_AULA = 3;
+const ANTECEDENCIA_MIN_HORAS = 2;
+const DIAS_EXIBIDOS = 14;
+const FUSO = '-03:00'; // horário de Brasília
+
+function horariosDoDia(diaSemana) {
+  if (diaSemana === 0) return [];
+  if (diaSemana === 6) return [8, 9, 10, 11];
+  return [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+}
+
+const doisDigitos = n =&gt; String(n).padStart(2, '0');
+
+function hojeBrasilia() {
+  return new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+}
+
+function somarDias(data, n) {
+  const d = new Date(`${data}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// Lê todas as páginas de resultado (o Storage devolve no máximo 200 por vez)
+async function listar(colecao, where) {
+  const itens = [];
+  let offset = 0;
+  for (;;) {
+    const { items, page } = await colecao.selectPage({ where, limit: 200, offset });
+    itens.push(...items);
+    if (!page.hasMore || items.length === 0) return itens;
+    offset += items.length;
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const cabecalhos = {
+      'Access-Control-Allow-Origin': env.ORIGEM_PERMITIDA || '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'content-type',
+    };
+    const responder = (dados, status = 200) =&gt;
+      new Response(JSON.stringify(dados), {
+        status,
+        headers: { 'content-type': 'application/json; charset=utf-8', ...cabecalhos },
+      });
+
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cabecalhos });
+
+    const storage = new Storage('https://storage.manager.myinfrastructure.click', env.STORAGE_KEY);
+    const reservas = storage.collection('reservas');
+    const { pathname } = new URL(request.url);
+
+    try {
+      // Só contagens — nenhum nome ou telefone sai daqui
+      if (request.method === 'GET' &amp;&amp; pathname === '/ocupacao') {
+        const hoje = hojeBrasilia();
+        const fim = somarDias(hoje, DIAS_EXIBIDOS);
+        const lista = await listar(reservas, { data: { $gte: hoje } });
+        const ocupacao = {};
+        for (const r of lista) {
+          if (r.data &lt; fim) ocupacao[r.aula] = (ocupacao[r.aula] || 0) + 1;
+        }
+        return responder({ ocupacao });
+      }
+
+      if (request.method === 'POST' &amp;&amp; pathname === '/reservar') {
+        return await reservar(request, reservas, responder);
+      }
+
+      return responder({ erro: 'Rota não encontrada.' }, 404);
+    } catch (e) {
+      console.error(e);
+      return responder({ erro: 'Não foi possível falar com a agenda agora. Tente de novo em instantes.' }, 502);
+    }
+  },
+};
+
+async function reservar(request, reservas, responder) {
+  const corpo = await request.json().catch(() =&gt; null);
+  if (!corpo) return responder({ erro: 'Pedido inválido.' }, 400);
+
+  // Horário: precisa existir na agenda, estar nas próximas 2 semanas e faltar 2h ou mais
+  const m = /^(\d{4}-\d{2}-\d{2})-(\d{1,2})$/.exec(String(corpo.aula || ''));
+  if (!m) return responder({ erro: 'Esse horário não existe na agenda.' }, 400);
+  const data = m[1];
+  const hora = Number(m[2]);
+  const aula = `${data}-${hora}`;
+
+  const hoje = hojeBrasilia();
+  const diaSemana = new Date(`${data}T12:00:00${FUSO}`).getUTCDay();
+  if (data &lt; hoje || data &gt;= somarDias(hoje, DIAS_EXIBIDOS) || !horariosDoDia(diaSemana).includes(hora)) {
+    return responder({ erro: 'Esse horário não existe na agenda.' }, 400);
+  }
+  const inicio = new Date(`${data}T${doisDigitos(hora)}:00:00${FUSO}`);
+  if (inicio - Date.now() &lt; ANTECEDENCIA_MIN_HORAS * 3600000) {
+    return responder({ erro: 'Essa aula já fechou para reservas (até 2 horas antes).' }, 400);
+  }
+
+  // Dados do aluno
+  const nome = String(corpo.nome || '').trim().replace(/\s+/g, ' ');
+  const whatsapp = String(corpo.whatsapp || '').replace(/\D/g, '');
+  if (nome.length &lt; 2 || nome.length &gt; 80 || whatsapp.length &lt; 10 || whatsapp.length &gt; 13) {
+    return responder({ erro: 'Confira o nome e o WhatsApp (com DDD).' }, 400);
+  }
+
+  // Grava primeiro e confere depois: se duas pessoas pegarem a última vaga ao mesmo
+  // tempo, as duas veem a mesma ordem e só quem chegou depois desfaz a própria reserva.
+  const id = crypto.randomUUID();
+  await reservas.insert({ id, aula, data, hora, nome, whatsapp });
+
+  const daAula = (await listar(reservas, { aula: { $eq: aula } })).sort((a, b) =&gt;
+    a.created_at !== b.created_at
+      ? (a.created_at &lt; b.created_at ? -1 : 1)
+      : (a.id &lt; b.id ? -1 : 1)
+  );
+  const posicao = daAula.findIndex(r =&gt; r.id === id);
+  if (posicao === -1) throw new Error('Reserva gravada não encontrada na conferência');
+
+  const repetida = daAula.slice(0, posicao).some(r =&gt; String(r.whatsapp) === whatsapp);
+  if (repetida || posicao &gt;= VAGAS_POR_AULA) {
+    await reservas.deleteBulk([id]);
+    return responder({
+      erro: repetida
+        ? 'Você já tem uma reserva nessa aula.'
+        : 'Essa aula lotou agora há pouco. Escolha outro horário.',
+    }, 409);
+  }
+
+  return responder({ ok: true });
+}
+```
+
+---
+
+## Arquivo 2: a página (substitui o seu HTML inteiro)
+
+O visual é o mesmo. Mudou o seguinte:
+
+- as vagas vêm do Storage, não mais dos números de exemplo;
+- o botão "Continuar" abre os campos de nome e WhatsApp;
+- as vagas se atualizam a cada minuto e quando o aluno volta para a aba.
+
+```html
+&lt;!DOCTYPE html&gt;
+&lt;html lang="pt-BR"&gt;
+&lt;head&gt;
+&lt;meta charset="UTF-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;title&gt;Agenda · Estúdio Alma Pilates&lt;/title&gt;
+&lt;style&gt;
+  :root {
+    --verde: #1F3D2B;
+    --verde-2: #2E5A40;
+    --verde-suave: #DCE6DA;
+    --creme: #F5EFE3;
+    --creme-2: #EDE4D3;
+    --branco: #FFFDF8;
+    --texto: #1F2A22;
+    --cinza: #8A8F86;
+    --borda: #E2D8C4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--creme);
+    color: var(--texto);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.com-barra { padding-bottom: 170px; }
+
+  /* Cabeçalho */
+  header {
+    background: var(--verde);
+    color: var(--creme);
+    padding: 28px 20px 24px;
+  }
+  .topo { max-width: 720px; margin: 0 auto; }
+  .marca {
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    opacity: .75;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 30px;
+    margin-top: 4px;
+  }
+  .subtitulo { margin-top: 8px; font-size: 15px; opacity: .85; }
+
+  main { max-width: 720px; margin: 0 auto; padding: 20px 0 32px; }
+
+  /* Faixa de dias */
+  .rotulo {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--cinza);
+    padding: 0 20px 10px;
+  }
+  .dias {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 4px 20px 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  .dia {
+    flex: 0 0 auto;
+    width: 76px;
+    padding: 10px 4px 12px;
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    background: var(--branco);
+    color: var(--texto);
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    scroll-snap-align: start;
+    transition: border-color .15s, background .15s;
+  }
+  .dia:hover:not(:disabled) { border-color: var(--verde-2); }
+  .dia-semana { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--cinza); }
+  .dia-num { font-size: 24px; font-weight: 600; line-height: 1.1; }
+  .dia-mes { font-size: 12px; color: var(--cinza); }
+  .dia-resumo {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--verde-2);
+    background: var(--verde-suave);
+    padding: 2px 7px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .dia.sem-vagas .dia-resumo { background: var(--creme-2); color: var(--cinza); }
+  .dia:disabled { opacity: .45; cursor: default; }
+  .dia:disabled .dia-resumo { background: transparent; color: var(--cinza); }
+  .dia.ativo { background: var(--verde); border-color: var(--verde); color: var(--creme); }
+  .dia.ativo .dia-semana, .dia.ativo .dia-mes { color: var(--creme); opacity: .8; }
+  .dia.ativo .dia-resumo { background: var(--creme); color: var(--verde); }
+
+  /* Lista de aulas */
+  .painel { padding: 8px 20px 0; }
+  .titulo-dia {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 22px;
+    margin: 8px 0 4px;
+  }
+  .regra { font-size: 14px; color: var(--cinza); margin-bottom: 16px; }
+
+  .aulas { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .aula {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: var(--branco);
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .aula:hover:not(:disabled) { border-color: var(--verde-2); }
+  .aula.selecionada {
+    border-color: var(--verde);
+    box-shadow: 0 0 0 2px var(--verde) inset;
+  }
+  .aula:disabled { cursor: default; background: transparent; }
+  .aula:disabled .hora, .aula:disabled .detalhe { color: var(--cinza); }
+
+  .hora { font-size: 20px; font-weight: 600; min-width: 62px; color: var(--verde); }
+  .info { flex: 1; min-width: 0; }
+  .nome-aula { font-size: 15px; font-weight: 500; }
+  .detalhe { font-size: 13px; color: var(--cinza); margin-top: 2px; }
+
+  .vagas { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .bolinhas { display: flex; gap: 5px; }
+  .bolinha {
+    width: 11px; height: 11px; border-radius: 50%;
+    border: 1.5px solid var(--verde-2);
+  }
+  .bolinha.ocupada { background: var(--verde-2); }
+  .aula:disabled .bolinha { border-color: var(--cinza); }
+  .aula:disabled .bolinha.ocupada { background: var(--cinza); }
+  .texto-vagas { font-size: 13px; font-weight: 600; color: var(--verde-2); white-space: nowrap; }
+  .aula:disabled .texto-vagas { color: var(--cinza); font-weight: 500; }
+
+  .vazio {
+    text-align: center;
+    color: var(--cinza);
+    padding: 32px 16px;
+    border: 1.5px dashed var(--borda);
+    border-radius: 14px;
+  }
+
+  .legenda {
+    display: flex; gap: 18px; flex-wrap: wrap;
+    font-size: 13px; color: var(--cinza);
+    margin-top: 20px;
+  }
+  .legenda span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Barra inferior da seleção */
+  .barra {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--verde);
+    color: var(--creme);
+    padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+    transform: translateY(110%);
+    transition: transform .2s ease;
+    box-shadow: 0 -4px 20px rgba(0,0,0,.15);
+  }
+  .barra.visivel { transform: translateY(0); }
+  .barra-conteudo {
+    max-width: 720px; margin: 0 auto;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .barra-texto { flex: 1; min-width: 0; }
+  .barra-rotulo { font-size: 12px; opacity: .75; text-transform: uppercase; letter-spacing: 1px; }
+  .barra-aula { font-size: 16px; font-weight: 600; margin-top: 2px; }
+  .botao {
+    background: var(--creme);
+    color: var(--verde);
+    border: none;
+    border-radius: 12px;
+    padding: 13px 20px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .botao:disabled { opacity: .6; cursor: default; }
+  .formulario {
+    max-width: 720px; margin: 12px auto 0;
+    display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  .formulario[hidden] { display: none; }
+  .formulario input {
+    flex: 1 1 180px;
+    padding: 12px 14px;
+    border: none;
+    border-radius: 12px;
+    font: inherit;
+    background: var(--branco);
+    color: var(--texto);
+  }
+  .aviso {
+    max-width: 720px; margin: 10px auto 0;
+    font-size: 13px; opacity: .85;
+    display: none;
+  }
+  .aviso.visivel { display: block; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+
+&lt;header&gt;
+  &lt;div class="topo"&gt;
+    &lt;div class="marca"&gt;Estúdio&lt;/div&gt;
+    &lt;h1&gt;Alma Pilates&lt;/h1&gt;
+    &lt;p class="subtitulo"&gt;Escolha o dia e o horário da sua aula.&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/header&gt;
+
+&lt;main&gt;
+  &lt;div class="rotulo"&gt;Próximas duas semanas&lt;/div&gt;
+  &lt;div class="dias" id="dias" role="tablist" aria-label="Dias"&gt;&lt;/div&gt;
+
+  &lt;section class="painel"&gt;
+    &lt;h2 class="titulo-dia" id="titulo-dia"&gt;&lt;/h2&gt;
+    &lt;p class="regra"&gt;Aulas de 50 minutos · até 3 alunos · reservas até 2 horas antes.&lt;/p&gt;
+    &lt;ul class="aulas" id="aulas"&gt;&lt;/ul&gt;
+
+    &lt;div class="legenda"&gt;
+      &lt;span&gt;&lt;i class="bolinha"&gt;&lt;/i&gt; vaga livre&lt;/span&gt;
+      &lt;span&gt;&lt;i class="bolinha ocupada"&gt;&lt;/i&gt; vaga ocupada&lt;/span&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+&lt;/main&gt;
+
+&lt;div class="barra" id="barra" aria-live="polite"&gt;
+  &lt;div class="barra-conteudo"&gt;
+    &lt;div class="barra-texto"&gt;
+      &lt;div class="barra-rotulo" id="barra-rotulo"&gt;Aula escolhida&lt;/div&gt;
+      &lt;div class="barra-aula" id="barra-aula"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;button class="botao" id="continuar"&gt;Continuar&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;form class="formulario" id="formulario" hidden&gt;
+    &lt;input id="nome" placeholder="Seu nome" required maxlength="80" autocomplete="name"&gt;
+    &lt;input id="whatsapp" placeholder="WhatsApp com DDD" required inputmode="tel" autocomplete="tel"&gt;
+    &lt;button class="botao" type="submit" id="confirmar"&gt;Reservar&lt;/button&gt;
+  &lt;/form&gt;
+  &lt;p class="aviso" id="aviso"&gt;&lt;/p&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+  // ---------- Endereço do intermediário (passo 7 das instruções) ----------
+  const API = 'https://COLE-AQUI-O-ENDERECO-DO-WORKER';
+
+  // ---------- Regras do estúdio ----------
+  const VAGAS_POR_AULA = 3;
+  const DURACAO_MIN = 50;
+  const ANTECEDENCIA_MIN_HORAS = 2;
+  const DIAS_EXIBIDOS = 14;
+
+  // Horário de início das aulas por dia da semana (0 = domingo)
+  function horariosDoDia(data) {
+    const diaSemana = data.getDay();
+    if (diaSemana === 0) return [];                          // domingo: fechado
+    if (diaSemana === 6) return [8, 9, 10, 11];              // sábado: 8h às 11h
+    return [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // seg–sex: 7h às 19h
+  }
+
+  // ---------- Ocupação real, vinda do Storage ----------
+  let ocupacao = null;     // null = ainda não carregou
+  let falhaCarga = false;
+  let primeiraCarga = true;
+
+  async function carregarOcupacao() {
+    try {
+      const r = await fetch(`${API}/ocupacao`);
+      if (!r.ok) throw new Error();
+      ocupacao = (await r.json()).ocupacao;
+      falhaCarga = false;
+    } catch {
+      falhaCarga = true;
+    }
+    render();
+    if (primeiraCarga &amp;&amp; ocupacao) {
+      primeiraCarga = false;
+      document.querySelector('.dia.ativo')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }
+  }
+
+  // ---------- Textos ----------
+  const DIAS_ABREV = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const DIAS_NOME = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const MESES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+  const doisDigitos = n =&gt; String(n).padStart(2, '0');
+  const chaveData = d =&gt; `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`;
+  const horaTexto = h =&gt; `${doisDigitos(h)}:00`;
+  const fimTexto = h =&gt; `${doisDigitos(h)}:${doisDigitos(DURACAO_MIN)}`;
+
+  // ---------- Montagem da agenda ----------
+  function gerarAgenda() {
+    const agora = new Date();
+    const dias = [];
+    for (let i = 0; i &lt; DIAS_EXIBIDOS; i++) {
+      const data = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + i);
+      const aulas = horariosDoDia(data).map(hora =&gt; {
+        const inicio = new Date(data.getFullYear(), data.getMonth(), data.getDate(), hora);
+        const id = `${chaveData(data)}-${hora}`;
+        const livres = VAGAS_POR_AULA - (ocupacao[id] || 0);
+        let status;
+        if (inicio - agora &lt; ANTECEDENCIA_MIN_HORAS * 3600000) status = 'encerrada';
+        else if (livres &lt;= 0) status = 'lotada';
+        else status = 'disponivel';
+        return { id, hora, livres: Math.max(livres, 0), status };
+      });
+      dias.push({ id: chaveData(data), indice: i, data, aulas });
+    }
+    return dias;
+  }
+
+  const estado = { diaSelecionado: null, aulaSelecionada: null, etapa: 'escolha', confirmacao: null };
+
+  function vagasDoDia(dia) {
+    return dia.aulas
+      .filter(a =&gt; a.status === 'disponivel')
+      .reduce((soma, a) =&gt; soma + a.livres, 0);
+  }
+
+  function esconderAviso() {
+    document.getElementById('aviso').classList.remove('visivel');
+  }
+
+  // ---------- Desenho da tela ----------
+  function renderDias(dias) {
+    const el = document.getElementById('dias');
+    el.innerHTML = '';
+    dias.forEach(dia =&gt; {
+      const b = document.createElement('button');
+      b.className = 'dia';
+      b.setAttribute('role', 'tab');
+
+      const vagas = vagasDoDia(dia);
+      let resumo;
+      if (dia.aulas.length === 0) {
+        resumo = 'Fechado';
+        b.disabled = true;
+      } else if (vagas === 0) {
+        resumo = dia.aulas.every(a =&gt; a.status === 'encerrada') ? 'Encerrado' : 'Lotado';
+        b.classList.add('sem-vagas');
+      } else {
+        resumo = `${vagas} ${vagas === 1 ? 'vaga' : 'vagas'}`;
+      }
+
+      const ativo = dia.id === estado.diaSelecionado;
+      if (ativo) b.classList.add('ativo');
+      b.setAttribute('aria-selected', ativo);
+
+      const rotulo = dia.indice === 0 ? 'Hoje' : dia.indice === 1 ? 'Amanhã' : DIAS_ABREV[dia.data.getDay()];
+      b.innerHTML = `
+        &lt;span class="dia-semana"&gt;${rotulo}&lt;/span&gt;
+        &lt;span class="dia-num"&gt;${dia.data.getDate()}&lt;/span&gt;
+        &lt;span class="dia-mes"&gt;${MESES_ABREV[dia.data.getMonth()]}&lt;/span&gt;
+        &lt;span class="dia-resumo"&gt;${resumo}&lt;/span&gt;`;
+
+      b.addEventListener('click', () =&gt; {
+        estado.diaSelecionado = dia.id;
+        estado.aulaSelecionada = null;
+        estado.etapa = 'escolha';
+        estado.confirmacao = null;
+        esconderAviso();
+        render();
+      });
+      el.appendChild(b);
+    });
+  }
+
+  function renderAulas(dia) {
+    const d = dia.data;
+    const prefixo = dia.indice === 0 ? 'Hoje, ' : dia.indice === 1 ? 'Amanhã, ' : '';
+    document.getElementById('titulo-dia').textContent =
+      `${prefixo}${DIAS_NOME[d.getDay()]}, ${d.getDate()} de ${MESES_NOME[d.getMonth()]}`;
+
+    const lista = document.getElementById('aulas');
+    lista.innerHTML = '';
+
+    if (dia.aulas.length === 0) {
+      lista.innerHTML = '&lt;li class="vazio"&gt;Não há aulas neste dia.&lt;/li&gt;';
+      return;
+    }
+
+    dia.aulas.forEach(aula =&gt; {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.className = 'aula';
+      if (aula.id === estado.aulaSelecionada) b.classList.add('selecionada');
+
+      let textoVagas;
+      if (aula.status === 'encerrada') { textoVagas = 'Encerrada'; b.disabled = true; }
+      else if (aula.status === 'lotada') { textoVagas = 'Lotada'; b.disabled = true; }
+      else textoVagas = `${aula.livres} ${aula.livres === 1 ? 'vaga' : 'vagas'}`;
+
+      // Bolinha cheia = vaga ocupada; bolinha vazia = vaga livre
+      const ocupadas = VAGAS_POR_AULA - aula.livres;
+      const bolinhas = Array.from({ length: VAGAS_POR_AULA }, (_, i) =&gt;
+        `&lt;i class="bolinha ${i &lt; ocupadas ? 'ocupada' : ''}"&gt;&lt;/i&gt;`).join('');
+
+      b.innerHTML = `
+        &lt;span class="hora"&gt;${horaTexto(aula.hora)}&lt;/span&gt;
+        &lt;span class="info"&gt;
+          &lt;span class="nome-aula"&gt;Pilates&lt;/span&gt;
+          &lt;span class="detalhe" style="display:block"&gt;${horaTexto(aula.hora)} às ${fimTexto(aula.hora)}&lt;/span&gt;
+        &lt;/span&gt;
+        &lt;span class="vagas"&gt;
+          &lt;span class="bolinhas"&gt;${bolinhas}&lt;/span&gt;
+          &lt;span class="texto-vagas"&gt;${textoVagas}&lt;/span&gt;
+        &lt;/span&gt;`;
+      b.setAttribute('aria-label', `${horaTexto(aula.hora)}, ${textoVagas}`);
+
+      b.addEventListener('click', () =&gt; {
+        if (estado.aulaSelecionada !== aula.id) estado.etapa = 'escolha';
+        estado.aulaSelecionada = aula.id;
+        estado.confirmacao = null;
+        esconderAviso();
+        render();
+      });
+
+      li.appendChild(b);
+      lista.appendChild(li);
+    });
+  }
+
+  function renderBarra(dia) {
+    const barra = document.getElementById('barra');
+    const rotulo = document.getElementById('barra-rotulo');
+    const texto = document.getElementById('barra-aula');
+    const continuar = document.getElementById('continuar');
+    const formulario = document.getElementById('formulario');
+
+    if (estado.confirmacao) {
+      rotulo.textContent = 'Reserva confirmada';
+      texto.textContent = estado.confirmacao;
+      continuar.hidden = true;
+      formulario.hidden = true;
+      barra.classList.add('visivel');
+      document.body.classList.add('com-barra');
+      return;
+    }
+
+    const aula = dia.aulas.find(a =&gt; a.id === estado.aulaSelecionada);
+    if (!aula) {
+      estado.etapa = 'escolha';
+      barra.classList.remove('visivel');
+      document.body.classList.remove('com-barra');
+      return;
+    }
+    const d = dia.data;
+    rotulo.textContent = 'Aula escolhida';
+    texto.textContent =
+      `${DIAS_ABREV[d.getDay()]}, ${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)} · ${horaTexto(aula.hora)} às ${fimTexto(aula.hora)}`;
+    continuar.hidden = estado.etapa !== 'escolha';
+    formulario.hidden = estado.etapa !== 'dados';
+    barra.classList.add('visivel');
+    document.body.classList.add('com-barra');
+  }
+
+  function render() {
+    if (!ocupacao) {
+      document.getElementById('dias').innerHTML = '';
+      document.getElementById('titulo-dia').textContent = '';
+      document.getElementById('aulas').innerHTML = `&lt;li class="vazio"&gt;${
+        falhaCarga ? 'Não foi possível carregar as vagas. Tente de novo em instantes.' : 'Carregando vagas…'
+      }&lt;/li&gt;`;
+      return;
+    }
+
+    const dias = gerarAgenda();
+
+    // Dia inicial: o primeiro com vaga; se nenhum tiver, o primeiro com aulas
+    if (!dias.some(d =&gt; d.id === estado.diaSelecionado)) {
+      const primeiro = dias.find(d =&gt; vagasDoDia(d) &gt; 0) || dias.find(d =&gt; d.aulas.length &gt; 0);
+      estado.diaSelecionado = primeiro.id;
+    }
+    const dia = dias.find(d =&gt; d.id === estado.diaSelecionado);
+
+    // Se a aula escolhida deixou de estar disponível (lotou ou passou o prazo), desfaz a escolha
+    const escolhida = dia.aulas.find(a =&gt; a.id === estado.aulaSelecionada);
+    if (!escolhida || escolhida.status !== 'disponivel') estado.aulaSelecionada = null;
+
+    renderDias(dias);
+    renderAulas(dia);
+    renderBarra(dia);
+  }
+
+  document.getElementById('continuar').addEventListener('click', () =&gt; {
+    estado.etapa = 'dados';
+    render();
+    document.getElementById('nome').focus();
+  });
+
+  document.getElementById('formulario').addEventListener('submit', async e =&gt; {
+    e.preventDefault();
+    const botao = document.getElementById('confirmar');
+    const aviso = document.getElementById('aviso');
+    const textoAula = document.getElementById('barra-aula').textContent;
+
+    botao.disabled = true;
+    botao.textContent = 'Reservando…';
+    esconderAviso();
+
+    try {
+      const r = await fetch(`${API}/reservar`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          aula: estado.aulaSelecionada,
+          nome: document.getElementById('nome').value,
+          whatsapp: document.getElementById('whatsapp').value,
+        }),
+      });
+      const resposta = await r.json().catch(() =&gt; ({}));
+      if (r.ok) {
+        estado.confirmacao = textoAula;
+        estado.aulaSelecionada = null;
+        estado.etapa = 'escolha';
+        document.getElementById('formulario').reset();
+      } else {
+        aviso.textContent = resposta.erro || 'Não foi possível reservar. Tente de novo.';
+        aviso.classList.add('visivel');
+      }
+    } catch {
+      aviso.textContent = 'Sem conexão com a agenda. Confira a internet e tente de novo.';
+      aviso.classList.add('visivel');
+    } finally {
+      botao.disabled = false;
+      botao.textContent = 'Reservar';
+    }
+
+    await carregarOcupacao();
+  });
+
+  render();            // mostra "Carregando vagas…"
+  carregarOcupacao();  // busca a ocupação real
+
+  // A cada minuto: vagas atualizadas e aulas fechando no limite de 2 horas
+  setInterval(carregarOcupacao, 60000);
+  document.addEventListener('visibilitychange', () =&gt; {
+    if (document.visibilityState === 'visible') carregarOcupacao();
+  });
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+```
+
+---
+
+## O que fazer com isso, passo a passo
+
+Você vai precisar de um computador com **Node.js** instalado e de uma conta gratuita na **Cloudflare**.
+
+1. **Crie o projeto do intermediário** no terminal:
+   ```bash
+   npm create cloudflare@latest alma-reservas
+   ```
+   - Escolha **"Hello World" Worker** e **JavaScript**.
+   - Responda **não** quando perguntar se quer publicar agora.
+2. **Instale o SDK do Storage:**
+   ```bash
+   cd alma-reservas
+   npm install @ciromaciel/storage-sdk
+   ```
+3. **Substitua o conteúdo** de `src/index.js` pelo Arquivo 1.
+4. **Faça login na Cloudflare:**
+   ```bash
+   npx wrangler login
+   ```
+5. **Guarde a chave real em segredo:**
+   ```bash
+   npx wrangler secret put STORAGE_KEY
+   ```
+   Cole a chave `stk_` quando pedir. É o único lugar onde ela entra.
+6. **Publique:**
+   ```bash
+   npx wrangler deploy
+   ```
+   No final aparece um endereço do tipo `https://alma-reservas.SEU-USUARIO.workers.dev`.
+   Se der erro mencionando módulos do Node, abra o arquivo `wrangler.toml` (ou `wrangler.jsonc`), acrescente `compatibility_flags = ["nodejs_compat"]` e publique de novo.
+7. **Cole esse endereço na página**, na linha `const API = '...'`, e publique o HTML onde ele já fica hoje.
+8. **Crie a coleção uma vez**, pelo terminal, com sua chave real. Isso define os tipos dos campos (o WhatsApp fica como texto) e evita erro na primeira consulta:
+   ```bash
+   curl -X POST https://storage.manager.myinfrastructure.click/collection/reservas \
+     -H 'x-api-key: SUA_CHAVE_REAL' \
+     -H 'content-type: application/json' \
+     -d '{"id":"inicial","aula":"2000-01-01-0","data":"2000-01-01","hora":0,"nome":"(registro inicial, pode ignorar)","whatsapp":"00000000000"}'
+   ```
+9. **Teste:**
+   - Abra a página em dois celulares.
+   - Reserve um horário em um deles.
+   - Em até um minuto, o outro mostra uma bolinha a mais ocupada.
+10. **Opcional, recomendado:** no `wrangler.toml`, acrescente:
+    ```toml
+    [vars]
+    ORIGEM_PERMITIDA = "https://endereco-da-sua-agenda"
+    ```
+    Assim, só a sua página consegue chamar o intermediário.
+
+**Onde ver as reservas:** no painel do Storage, coleção **`reservas`**, com nome, WhatsApp, data e horário de cada aluno.
+
+---
+
+## O que ainda fica de fora
+
+- **Pix:** não foi construído. A reserva é confirmada sem pagamento.
+- **Cancelamento:** não existe na página. Por enquanto, você apaga a reserva no painel do Storage e a vaga volta a aparecer.
+- **Reservas falsas:** qualquer pessoa com o link pode reservar com um nome inventado. O intermediário impede o mesmo WhatsApp duas vezes na mesma aula e nunca passa de 3 alunos, mas não verifica se o número é real.
+- **Duas pessoas na última vaga ao mesmo tempo:** só uma fica com ela. A outra recebe "Essa aula lotou agora há pouco".
+- **Ponto que não consegui confirmar na documentação:** se o SDK do Storage roda dentro do Cloudflare Worker. Se o passo 6 falhar mesmo com o ajuste indicado, me mande a mensagem de erro e eu adapto o intermediário.</div>
+<h2>Resposta 2, 04/12/2026, 17:39</h2>
+<div class="t">Antes do código, uma decisão que muda o plano: **a chave não pode ficar dentro do HTML.**
+
+Tudo o que está num HTML público pode ser lido por qualquer aluno com "Exibir código-fonte". A documentação diz que a `stk_` dá **acesso total** à instância e que não existe chave restrita só a reservas. Quem copiasse a chave poderia:
+
+- ler o nome e o WhatsApp de todos os alunos;
+- apagar ou inventar reservas.
+
+A própria documentação pede para nunca expor a chave no navegador e usar um intermediário.
+
+Por isso o resultado tem **duas partes**:
+
+1. **Um Worker da Cloudflare** (grátis, cerca de 100 linhas). Ele guarda a chave como segredo, fala com o Storage e expõe só duas ações:
+   - "quantas vagas cada aula tem", sem nomes nem telefones;
+   - "reservar esta aula", que confere as regras do estúdio antes de gravar.
+2. **O seu HTML alterado.** Ele busca as vagas reais no Worker e ganha um passo simples de reserva (nome + WhatsApp). O Pix continua fora.
+
+---
+
+## Parte 1 — o Worker (`worker.js`)
+
+```js
+// Intermediário entre a agenda e o Infrastructure Storage.
+// A chave fica no segredo STORAGE_KEY da Cloudflare — nunca neste código.
+
+const STORAGE = 'https://storage.manager.myinfrastructure.click';
+const COLECAO = 'reservas';
+const VAGAS_POR_AULA = 3;
+const ANTECEDENCIA_MIN_HORAS = 2;
+const DIAS_EXIBIDOS = 14;
+const FUSO = '-03:00'; // horário de Brasília (sem horário de verão)
+
+function horariosDoDia(diaSemana) {
+  if (diaSemana === 0) return [];
+  if (diaSemana === 6) return [8, 9, 10, 11];
+  return [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+}
+
+// "Hoje" no fuso de Brasília, como AAAA-MM-DD
+function hojeBrasilia(somaDias = 0) {
+  return new Date(Date.now() - 3 * 3600e3 + somaDias * 86400e3).toISOString().slice(0, 10);
+}
+
+// ---------- Storage ----------
+async function storage(env, caminho, opcoes = {}) {
+  const r = await fetch(STORAGE + caminho, {
+    ...opcoes,
+    headers: { 'x-api-key': env.STORAGE_KEY, 'content-type': 'application/json' },
+  });
+  if (r.status === 404) return null; // coleção ainda não existe (nenhuma reserva gravada)
+  if (!r.ok) throw new Error(`Storage ${r.status}: ${await r.text()}`);
+  return r.json();
+}
+
+async function listar(env, where) {
+  const todos = [];
+  let offset = 0;
+  while (true) {
+    const q = `?where=${encodeURIComponent(JSON.stringify(where))}&amp;limit=200&amp;offset=${offset}`;
+    const resp = await storage(env, `/collection/${COLECAO}${q}`);
+    if (!resp || resp.items.length === 0) break;
+    todos.push(...resp.items);
+    if (!resp.page.hasMore) break;
+    offset += resp.items.length;
+  }
+  return todos;
+}
+
+// Ordem de chegada: quem gravou primeiro fica com a vaga
+const ordemDeChegada = lista =&gt;
+  [...lista].sort((a, b) =&gt;
+    a.created_at &lt; b.created_at ? -1 : a.created_at &gt; b.created_at ? 1 : a.id &lt; b.id ? -1 : 1);
+
+// ---------- Ações ----------
+async function vagas(env) {
+  const itens = await listar(env, { data: { $gte: hojeBrasilia() } });
+  const ocupacao = {};
+  for (const r of itens) ocupacao[r.aula] = Math.min((ocupacao[r.aula] || 0) + 1, VAGAS_POR_AULA);
+  return { status: 200, corpo: { ocupacao } };
+}
+
+async function reservar(env, corpo) {
+  const erro = (status, msg) =&gt; ({ status, corpo: { erro: msg } });
+
+  const m = /^(\d{4}-\d{2}-\d{2})-(\d{1,2})$/.exec(String(corpo?.aula || ''));
+  if (!m) return erro(400, 'Aula inválida.');
+  const data = m[1], hora = Number(m[2]);
+
+  if (data &lt; hojeBrasilia() || data &gt; hojeBrasilia(DIAS_EXIBIDOS - 1)) return erro(400, 'Essa data não está aberta para reservas.');
+  const diaSemana = new Date(`${data}T12:00:00Z`).getUTCDay();
+  if (!horariosDoDia(diaSemana).includes(hora)) return erro(400, 'Não há aula nesse horário.');
+  const inicio = new Date(`${data}T${String(hora).padStart(2, '0')}:00:00${FUSO}`);
+  if (inicio - Date.now() &lt; ANTECEDENCIA_MIN_HORAS * 3600e3) return erro(409, 'As reservas para essa aula já encerraram.');
+
+  const nome = String(corpo?.nome || '').trim().replace(/\s+/g, ' ');
+  const whatsapp = String(corpo?.whatsapp || '').replace(/\D/g, '');
+  if (nome.length &lt; 2 || nome.length &gt; 80) return erro(400, 'Informe seu nome.');
+  if (whatsapp.length &lt; 10 || whatsapp.length &gt; 13) return erro(400, 'Informe o WhatsApp com DDD.');
+
+  const aula = `${data}-${hora}`;
+  const antes = ordemDeChegada(await listar(env, { aula: { $eq: aula } })).slice(0, VAGAS_POR_AULA);
+  if (antes.some(r =&gt; r.whatsapp === whatsapp)) return erro(409, 'Você já tem reserva nessa aula.');
+  if (antes.length &gt;= VAGAS_POR_AULA) return erro(409, 'Essa aula acabou de lotar.');
+
+  const { id } = await storage(env, `/collection/${COLECAO}`, {
+    method: 'POST',
+    body: JSON.stringify({ aula, data, hora, nome, whatsapp }),
+  });
+
+  // Conferência depois de gravar: se duas pessoas reservaram a última vaga
+  // no mesmo instante, só a primeira a chegar fica com ela.
+  const depois = ordemDeChegada(await listar(env, { aula: { $eq: aula } }));
+  const posicao = depois.findIndex(r =&gt; r.id === id);
+  if (posicao &gt;= VAGAS_POR_AULA) return erro(409, 'Essa aula acabou de lotar.');
+
+  return { status: 200, corpo: { ok: true } };
+}
+
+// ---------- Rotas ----------
+export default {
+  async fetch(req, env) {
+    const cors = {
+      'Access-Control-Allow-Origin': env.ORIGEM || '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'content-type',
+    };
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+
+    const caminho = new URL(req.url).pathname;
+    let r;
+    try {
+      if (req.method === 'GET' &amp;&amp; caminho === '/vagas') r = await vagas(env);
+      else if (req.method === 'POST' &amp;&amp; caminho === '/reservar') r = await reservar(env, await req.json().catch(() =&gt; null));
+      else r = { status: 404, corpo: { erro: 'Não encontrado.' } };
+    } catch (e) {
+      console.error(e);
+      r = { status: 502, corpo: { erro: 'Não foi possível falar com o servidor de reservas.' } };
+    }
+    return new Response(JSON.stringify(r.corpo), {
+      status: r.status,
+      headers: { ...cors, 'content-type': 'application/json; charset=utf-8' },
+    });
+  },
+};
+```
+
+## Parte 2 — o HTML alterado
+
+O que mudou:
+
+- A ocupação de exemplo saiu; as vagas vêm do Storage.
+- O botão "Continuar" abre nome + WhatsApp e um botão "Confirmar reserva".
+- Um aviso no topo mostra se a reserva deu certo.
+- As vagas são atualizadas a cada minuto.
+
+```html
+&lt;!DOCTYPE html&gt;
+&lt;html lang="pt-BR"&gt;
+&lt;head&gt;
+&lt;meta charset="UTF-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;title&gt;Agenda · Estúdio Alma Pilates&lt;/title&gt;
+&lt;style&gt;
+  :root {
+    --verde: #1F3D2B;
+    --verde-2: #2E5A40;
+    --verde-suave: #DCE6DA;
+    --creme: #F5EFE3;
+    --creme-2: #EDE4D3;
+    --branco: #FFFDF8;
+    --texto: #1F2A22;
+    --cinza: #8A8F86;
+    --borda: #E2D8C4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--creme);
+    color: var(--texto);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.com-barra { padding-bottom: 110px; }
+  body.com-form { padding-bottom: 200px; }
+
+  /* Cabeçalho */
+  header {
+    background: var(--verde);
+    color: var(--creme);
+    padding: 28px 20px 24px;
+  }
+  .topo { max-width: 720px; margin: 0 auto; }
+  .marca {
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    opacity: .75;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 30px;
+    margin-top: 4px;
+  }
+  .subtitulo { margin-top: 8px; font-size: 15px; opacity: .85; }
+
+  main { max-width: 720px; margin: 0 auto; padding: 20px 0 32px; }
+
+  /* Faixa de dias */
+  .rotulo {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--cinza);
+    padding: 0 20px 10px;
+  }
+  .dias {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 4px 20px 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  .dia {
+    flex: 0 0 auto;
+    width: 76px;
+    padding: 10px 4px 12px;
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    background: var(--branco);
+    color: var(--texto);
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    scroll-snap-align: start;
+    transition: border-color .15s, background .15s;
+  }
+  .dia:hover:not(:disabled) { border-color: var(--verde-2); }
+  .dia-semana { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--cinza); }
+  .dia-num { font-size: 24px; font-weight: 600; line-height: 1.1; }
+  .dia-mes { font-size: 12px; color: var(--cinza); }
+  .dia-resumo {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--verde-2);
+    background: var(--verde-suave);
+    padding: 2px 7px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .dia.sem-vagas .dia-resumo { background: var(--creme-2); color: var(--cinza); }
+  .dia:disabled { opacity: .45; cursor: default; }
+  .dia:disabled .dia-resumo { background: transparent; color: var(--cinza); }
+  .dia.ativo { background: var(--verde); border-color: var(--verde); color: var(--creme); }
+  .dia.ativo .dia-semana, .dia.ativo .dia-mes { color: var(--creme); opacity: .8; }
+  .dia.ativo .dia-resumo { background: var(--creme); color: var(--verde); }
+
+  /* Lista de aulas */
+  .painel { padding: 8px 20px 0; }
+  .titulo-dia {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 22px;
+    margin: 8px 0 4px;
+  }
+  .regra { font-size: 14px; color: var(--cinza); margin-bottom: 16px; }
+
+  .aulas { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .aula {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: var(--branco);
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .aula:hover:not(:disabled) { border-color: var(--verde-2); }
+  .aula.selecionada {
+    border-color: var(--verde);
+    box-shadow: 0 0 0 2px var(--verde) inset;
+  }
+  .aula:disabled { cursor: default; background: transparent; }
+  .aula:disabled .hora, .aula:disabled .detalhe { color: var(--cinza); }
+
+  .hora { font-size: 20px; font-weight: 600; min-width: 62px; color: var(--verde); }
+  .info { flex: 1; min-width: 0; }
+  .nome-aula { font-size: 15px; font-weight: 500; }
+  .detalhe { font-size: 13px; color: var(--cinza); margin-top: 2px; }
+
+  .vagas { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .bolinhas { display: flex; gap: 5px; }
+  .bolinha {
+    width: 11px; height: 11px; border-radius: 50%;
+    border: 1.5px solid var(--verde-2);
+  }
+  .bolinha.ocupada { background: var(--verde-2); }
+  .aula:disabled .bolinha { border-color: var(--cinza); }
+  .aula:disabled .bolinha.ocupada { background: var(--cinza); }
+  .texto-vagas { font-size: 13px; font-weight: 600; color: var(--verde-2); white-space: nowrap; }
+  .aula:disabled .texto-vagas { color: var(--cinza); font-weight: 500; }
+
+  .vazio {
+    text-align: center;
+    color: var(--cinza);
+    padding: 32px 16px;
+    border: 1.5px dashed var(--borda);
+    border-radius: 14px;
+  }
+
+  .legenda {
+    display: flex; gap: 18px; flex-wrap: wrap;
+    font-size: 13px; color: var(--cinza);
+    margin-top: 20px;
+  }
+  .legenda span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Barra inferior da seleção */
+  .barra {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--verde);
+    color: var(--creme);
+    padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+    transform: translateY(110%);
+    transition: transform .2s ease;
+    box-shadow: 0 -4px 20px rgba(0,0,0,.15);
+  }
+  .barra.visivel { transform: translateY(0); }
+  .barra-conteudo {
+    max-width: 720px; margin: 0 auto;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .barra-texto { flex: 1; min-width: 0; }
+  .barra-rotulo { font-size: 12px; opacity: .75; text-transform: uppercase; letter-spacing: 1px; }
+  .barra-aula { font-size: 16px; font-weight: 600; margin-top: 2px; }
+  .botao {
+    background: var(--creme);
+    color: var(--verde);
+    border: none;
+    border-radius: 12px;
+    padding: 13px 20px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .botao:disabled { opacity: .6; cursor: default; }
+  .oculto { display: none; }
+
+  /* Formulário de reserva */
+  .form {
+    max-width: 720px; margin: 12px auto 0;
+    display: none; flex-wrap: wrap; gap: 8px;
+  }
+  .form.visivel { display: flex; }
+  .form input {
+    flex: 1 1 180px;
+    padding: 12px 14px;
+    border: none;
+    border-radius: 12px;
+    font: inherit;
+    background: var(--branco);
+    color: var(--texto);
+  }
+  .aviso {
+    max-width: 720px; margin: 10px auto 0;
+    font-size: 13px; opacity: .9;
+    display: none;
+  }
+  .aviso.visivel { display: block; }
+
+  /* Mensagem no topo (resultado da reserva) */
+  .toast {
+    position: fixed; top: 16px; left: 50%;
+    transform: translate(-50%, -150%);
+    width: calc(100% - 32px); max-width: 520px;
+    background: var(--branco);
+    color: var(--texto);
+    border: 1.5px solid var(--verde-2);
+    border-radius: 14px;
+    padding: 14px 16px;
+    font-size: 15px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.15);
+    transition: transform .2s ease;
+    z-index: 10;
+    cursor: pointer;
+  }
+  .toast.visivel { transform: translate(-50%, 0); }
+  .toast.erro { border-color: #9B3B2E; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+
+&lt;header&gt;
+  &lt;div class="topo"&gt;
+    &lt;div class="marca"&gt;Estúdio&lt;/div&gt;
+    &lt;h1&gt;Alma Pilates&lt;/h1&gt;
+    &lt;p class="subtitulo"&gt;Escolha o dia e o horário da sua aula.&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/header&gt;
+
+&lt;div class="toast" id="toast" role="status" aria-live="polite"&gt;&lt;/div&gt;
+
+&lt;main&gt;
+  &lt;div class="rotulo"&gt;Próximas duas semanas&lt;/div&gt;
+  &lt;div class="dias" id="dias" role="tablist" aria-label="Dias"&gt;&lt;/div&gt;
+
+  &lt;section class="painel"&gt;
+    &lt;h2 class="titulo-dia" id="titulo-dia"&gt;Carregando vagas…&lt;/h2&gt;
+    &lt;p class="regra"&gt;Aulas de 50 minutos · até 3 alunos · reservas até 2 horas antes.&lt;/p&gt;
+    &lt;ul class="aulas" id="aulas"&gt;&lt;/ul&gt;
+
+    &lt;div class="legenda"&gt;
+      &lt;span&gt;&lt;i class="bolinha"&gt;&lt;/i&gt; vaga livre&lt;/span&gt;
+      &lt;span&gt;&lt;i class="bolinha ocupada"&gt;&lt;/i&gt; vaga ocupada&lt;/span&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+&lt;/main&gt;
+
+&lt;div class="barra" id="barra" aria-live="polite"&gt;
+  &lt;div class="barra-conteudo"&gt;
+    &lt;div class="barra-texto"&gt;
+      &lt;div class="barra-rotulo"&gt;Aula escolhida&lt;/div&gt;
+      &lt;div class="barra-aula" id="barra-aula"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;button class="botao" id="continuar"&gt;Continuar&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;form class="form" id="form"&gt;
+    &lt;input id="nome" name="nome" placeholder="Seu nome" autocomplete="name" maxlength="80" required&gt;
+    &lt;input id="whatsapp" name="whatsapp" placeholder="WhatsApp com DDD" inputmode="tel" autocomplete="tel" required&gt;
+    &lt;button class="botao" type="submit" id="confirmar"&gt;Confirmar reserva&lt;/button&gt;
+  &lt;/form&gt;
+  &lt;p class="aviso" id="aviso"&gt;&lt;/p&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+  // ---------- Endereço do intermediário (Worker) ----------
+  // Troque pelo endereço que a Cloudflare mostrar depois de publicar o Worker.
+  const API = 'https://COLE-AQUI-O-ENDERECO-DO-WORKER.workers.dev';
+
+  // ---------- Regras do estúdio ----------
+  const VAGAS_POR_AULA = 3;
+  const DURACAO_MIN = 50;
+  const ANTECEDENCIA_MIN_HORAS = 2;
+  const DIAS_EXIBIDOS = 14;
+
+  // Horário de início das aulas por dia da semana (0 = domingo)
+  function horariosDoDia(data) {
+    const diaSemana = data.getDay();
+    if (diaSemana === 0) return [];                          // domingo: fechado
+    if (diaSemana === 6) return [8, 9, 10, 11];              // sábado: 8h às 11h
+    return [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // seg–sex: 7h às 19h
+  }
+
+  // ---------- Textos ----------
+  const DIAS_ABREV = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const DIAS_NOME = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const MESES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+  const doisDigitos = n =&gt; String(n).padStart(2, '0');
+  const chaveData = d =&gt; `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`;
+  const horaTexto = h =&gt; `${doisDigitos(h)}:00`;
+  const fimTexto = h =&gt; `${doisDigitos(h)}:${doisDigitos(DURACAO_MIN)}`;
+
+  // ---------- Estado ----------
+  const estado = { diaSelecionado: null, aulaSelecionada: null, ocupacao: null };
+
+  // ---------- Vagas reais (Storage, via Worker) ----------
+  async function carregarVagas() {
+    const r = await fetch(`${API}/vagas`, { cache: 'no-store' });
+    if (!r.ok) throw new Error('Falha ao carregar vagas');
+    estado.ocupacao = (await r.json()).ocupacao || {};
+  }
+
+  // ---------- Montagem da agenda ----------
+  function gerarAgenda() {
+    const agora = new Date();
+    const dias = [];
+    for (let i = 0; i &lt; DIAS_EXIBIDOS; i++) {
+      const data = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + i);
+      const aulas = horariosDoDia(data).map(hora =&gt; {
+        const inicio = new Date(data.getFullYear(), data.getMonth(), data.getDate(), hora);
+        const id = `${chaveData(data)}-${hora}`;
+        const ocupadas = Math.min(estado.ocupacao[id] || 0, VAGAS_POR_AULA);
+        const livres = VAGAS_POR_AULA - ocupadas;
+        let status;
+        if (inicio - agora &lt; ANTECEDENCIA_MIN_HORAS * 3600000) status = 'encerrada';
+        else if (livres &lt;= 0) status = 'lotada';
+        else status = 'disponivel';
+        return { id, hora, livres, status };
+      });
+      dias.push({ id: chaveData(data), indice: i, data, aulas });
+    }
+    return dias;
+  }
+
+  function vagasDoDia(dia) {
+    return dia.aulas
+      .filter(a =&gt; a.status === 'disponivel')
+      .reduce((soma, a) =&gt; soma + a.livres, 0);
+  }
+
+  // ---------- Mensagens ----------
+  let timerToast;
+  function mostrarToast(texto, erro = false) {
+    const t = document.getElementById('toast');
+    t.textContent = texto;
+    t.classList.toggle('erro', erro);
+    t.classList.add('visivel');
+    clearTimeout(timerToast);
+    timerToast = setTimeout(() =&gt; t.classList.remove('visivel'), 8000);
+  }
+  document.getElementById('toast').addEventListener('click', e =&gt; e.currentTarget.classList.remove('visivel'));
+
+  function mostrarAviso(texto) {
+    const a = document.getElementById('aviso');
+    a.textContent = texto;
+    a.classList.toggle('visivel', !!texto);
+  }
+
+  function abrirForm(abrir) {
+    document.getElementById('form').classList.toggle('visivel', abrir);
+    document.getElementById('continuar').classList.toggle('oculto', abrir);
+    document.body.classList.toggle('com-form', abrir);
+  }
+
+  // ---------- Desenho da tela ----------
+  function renderDias(dias) {
+    const el = document.getElementById('dias');
+    el.innerHTML = '';
+    dias.forEach(dia =&gt; {
+      const b = document.createElement('button');
+      b.className = 'dia';
+      b.setAttribute('role', 'tab');
+
+      const vagas = vagasDoDia(dia);
+      let resumo;
+      if (dia.aulas.length === 0) {
+        resumo = 'Fechado';
+        b.disabled = true;
+      } else if (vagas === 0) {
+        resumo = dia.aulas.every(a =&gt; a.status === 'encerrada') ? 'Encerrado' : 'Lotado';
+        b.classList.add('sem-vagas');
+      } else {
+        resumo = `${vagas} ${vagas === 1 ? 'vaga' : 'vagas'}`;
+      }
+
+      const ativo = dia.id === estado.diaSelecionado;
+      if (ativo) b.classList.add('ativo');
+      b.setAttribute('aria-selected', ativo);
+
+      const rotulo = dia.indice === 0 ? 'Hoje' : dia.indice === 1 ? 'Amanhã' : DIAS_ABREV[dia.data.getDay()];
+      b.innerHTML = `
+        &lt;span class="dia-semana"&gt;${rotulo}&lt;/span&gt;
+        &lt;span class="dia-num"&gt;${dia.data.getDate()}&lt;/span&gt;
+        &lt;span class="dia-mes"&gt;${MESES_ABREV[dia.data.getMonth()]}&lt;/span&gt;
+        &lt;span class="dia-resumo"&gt;${resumo}&lt;/span&gt;`;
+
+      b.addEventListener('click', () =&gt; {
+        estado.diaSelecionado = dia.id;
+        estado.aulaSelecionada = null;
+        render();
+      });
+      el.appendChild(b);
+    });
+  }
+
+  function renderAulas(dia) {
+    const d = dia.data;
+    const prefixo = dia.indice === 0 ? 'Hoje, ' : dia.indice === 1 ? 'Amanhã, ' : '';
+    document.getElementById('titulo-dia').textContent =
+      `${prefixo}${DIAS_NOME[d.getDay()]}, ${d.getDate()} de ${MESES_NOME[d.getMonth()]}`;
+
+    const lista = document.getElementById('aulas');
+    lista.innerHTML = '';
+
+    if (dia.aulas.length === 0) {
+      lista.innerHTML = '&lt;li class="vazio"&gt;Não há aulas neste dia.&lt;/li&gt;';
+      return;
+    }
+
+    dia.aulas.forEach(aula =&gt; {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.className = 'aula';
+      if (aula.id === estado.aulaSelecionada) b.classList.add('selecionada');
+
+      let textoVagas;
+      if (aula.status === 'encerrada') { textoVagas = 'Encerrada'; b.disabled = true; }
+      else if (aula.status === 'lotada') { textoVagas = 'Lotada'; b.disabled = true; }
+      else textoVagas = `${aula.livres} ${aula.livres === 1 ? 'vaga' : 'vagas'}`;
+
+      // Bolinha cheia = vaga ocupada; bolinha vazia = vaga livre
+      const ocupadas = VAGAS_POR_AULA - aula.livres;
+      const bolinhas = Array.from({ length: VAGAS_POR_AULA }, (_, i) =&gt;
+        `&lt;i class="bolinha ${i &lt; ocupadas ? 'ocupada' : ''}"&gt;&lt;/i&gt;`).join('');
+
+      b.innerHTML = `
+        &lt;span class="hora"&gt;${horaTexto(aula.hora)}&lt;/span&gt;
+        &lt;span class="info"&gt;
+          &lt;span class="nome-aula"&gt;Pilates&lt;/span&gt;
+          &lt;span class="detalhe" style="display:block"&gt;${horaTexto(aula.hora)} às ${fimTexto(aula.hora)}&lt;/span&gt;
+        &lt;/span&gt;
+        &lt;span class="vagas"&gt;
+          &lt;span class="bolinhas"&gt;${bolinhas}&lt;/span&gt;
+          &lt;span class="texto-vagas"&gt;${textoVagas}&lt;/span&gt;
+        &lt;/span&gt;`;
+      b.setAttribute('aria-label', `${horaTexto(aula.hora)}, ${textoVagas}`);
+
+      b.addEventListener('click', () =&gt; {
+        estado.aulaSelecionada = aula.id;
+        mostrarAviso('');
+        render();
+      });
+
+      li.appendChild(b);
+      lista.appendChild(li);
+    });
+  }
+
+  function renderBarra(dia) {
+    const barra = document.getElementById('barra');
+    const aula = dia.aulas.find(a =&gt; a.id === estado.aulaSelecionada);
+    if (!aula) {
+      barra.classList.remove('visivel');
+      document.body.classList.remove('com-barra');
+      abrirForm(false);
+      mostrarAviso('');
+      return;
+    }
+    const d = dia.data;
+    document.getElementById('barra-aula').textContent =
+      `${DIAS_ABREV[d.getDay()]}, ${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)} · ${horaTexto(aula.hora)} às ${fimTexto(aula.hora)}`;
+    barra.classList.add('visivel');
+    document.body.classList.add('com-barra');
+  }
+
+  function render() {
+    if (!estado.ocupacao) return; // ainda sem dados
+    const dias = gerarAgenda();
+
+    // Dia inicial: o primeiro com vaga; se nenhum tiver, o primeiro com aulas
+    if (!dias.some(d =&gt; d.id === estado.diaSelecionado)) {
+      const primeiro = dias.find(d =&gt; vagasDoDia(d) &gt; 0) || dias.find(d =&gt; d.aulas.length &gt; 0);
+      estado.diaSelecionado = primeiro.id;
+    }
+    const dia = dias.find(d =&gt; d.id === estado.diaSelecionado);
+
+    // Se a aula escolhida deixou de estar disponível (prazo ou lotou), desfaz a escolha
+    const escolhida = dia.aulas.find(a =&gt; a.id === estado.aulaSelecionada);
+    if (!escolhida || escolhida.status !== 'disponivel') estado.aulaSelecionada = null;
+
+    renderDias(dias);
+    renderAulas(dia);
+    renderBarra(dia);
+  }
+
+  async function atualizar() {
+    try { await carregarVagas(); }
+    catch {
+      if (!estado.ocupacao) {
+        document.getElementById('titulo-dia').textContent =
+          'Não foi possível carregar as vagas. Verifique sua conexão e recarregue a página.';
+        return;
+      }
+      // Se já havia dados, mantém os anteriores e tenta de novo no próximo minuto
+    }
+    render();
+  }
+
+  // ---------- Reserva ----------
+  document.getElementById('continuar').addEventListener('click', () =&gt; {
+    abrirForm(true);
+    document.getElementById('nome').focus();
+  });
+
+  document.getElementById('form').addEventListener('submit', async e =&gt; {
+    e.preventDefault();
+    const aula = estado.aulaSelecionada;
+    if (!aula) return;
+
+    const botao = document.getElementById('confirmar');
+    const descricao = document.getElementById('barra-aula').textContent;
+    botao.disabled = true;
+    botao.textContent = 'Reservando…';
+    mostrarAviso('');
+
+    try {
+      const r = await fetch(`${API}/reservar`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          aula,
+          nome: document.getElementById('nome').value,
+          whatsapp: document.getElementById('whatsapp').value,
+        }),
+      });
+      const corpo = await r.json().catch(() =&gt; ({}));
+
+      if (r.ok) {
+        estado.aulaSelecionada = null;
+        e.target.reset();
+        mostrarToast(`Reserva confirmada: ${descricao}.`);
+      } else if (r.status === 409) {
+        mostrarToast(corpo.erro || 'Essa aula não está mais disponível.', true);
+      } else {
+        mostrarAviso(corpo.erro || 'Não foi possível reservar. Tente de novo.');
+      }
+    } catch {
+      mostrarAviso('Sem conexão. Tente de novo.');
+    } finally {
+      botao.disabled = false;
+      botao.textContent = 'Confirmar reserva';
+    }
+    await atualizar();
+  });
+
+  // ---------- Início ----------
+  atualizar().then(() =&gt;
+    document.querySelector('.dia.ativo')?.scrollIntoView({ inline: 'center', block: 'nearest' }));
+
+  // Atualiza a cada minuto: vagas reservadas por outros alunos e aulas que entram no limite de 2 horas
+  setInterval(atualizar, 60000);
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+```
+
+---
+
+## O que você faz com isso
+
+**1. Publicar o Worker (uns 10 minutos)**
+
+1. Crie uma conta grátis em **dash.cloudflare.com**.
+2. Vá em **Workers &amp; Pages → Create → Create Worker**, dê um nome (ex.: `alma-reservas`) e clique em **Deploy**.
+3. Clique em **Edit code**, apague o conteúdo, cole o `worker.js` acima e clique em **Deploy**.
+4. Vá em **Settings → Variables and Secrets → Add**:
+   - escolha o tipo **Secret**;
+   - nome: `STORAGE_KEY`;
+   - valor: a sua chave `stk_…`.
+   
+   Salve. É **só aqui** que a chave aparece.
+5. Copie o endereço do Worker (algo como `https://alma-reservas.seunome.workers.dev`).
+
+**2. Testar o Worker**
+
+Abra `https://SEU-WORKER.workers.dev/vagas` no navegador. A resposta deve ser `{"ocupacao":{}}`.
+
+Se aparecer erro, confira o nome do segredo (`STORAGE_KEY`, exatamente assim).
+
+**3. Ligar o HTML**
+
+No HTML, troque `https://COLE-AQUI-O-ENDERECO-DO-WORKER.workers.dev` pelo endereço do passo 1.5. Depois publique o arquivo onde ele já fica hoje.
+
+**4. Conferir de ponta a ponta**
+
+1. Faça uma reserva de teste.
+2. Abra a página em outro celular: a bolinha da aula deve aparecer ocupada.
+3. No painel do Storage, a coleção **`reservas`** mostra cada reserva com nome, WhatsApp, data e hora.
+
+A coleção nasce sozinha na primeira reserva.
+
+## O que é bom você saber
+
+- **A chave que você mandou** parece ser de exemplo ("naoereal"). Se uma chave verdadeira chegou a ficar num HTML publicado ou num lugar público, gere outra no painel (rotacionar). A antiga para de funcionar na hora.
+- **Agenda zerada:** a ocupação de exemplo foi removida, então todas as aulas começam com 3 vagas livres.
+- **Duas pessoas na última vaga ao mesmo tempo:** o Storage não tem uma operação do tipo "grave só se ainda houver vaga". Por isso o Worker grava e confere logo em seguida.
+  - Se as duas chegaram no mesmo instante, só a primeira fica com a vaga; a outra recebe "Essa aula acabou de lotar".
+  - Nesse caso raro, a reserva recusada continua gravada na coleção (é a 4ª daquela aula). Pode apagá-la pelo painel.
+- **Não há login de aluno:** qualquer pessoa pode reservar com qualquer nome. O Worker impede o mesmo WhatsApp duas vezes na mesma aula, mas não impede alguém mal-intencionado de ocupar vagas.
+- **Cancelamentos** por enquanto são feitos por você, apagando a reserva no painel do Storage.
+- **Pix** continua fora; isso fica para a próxima etapa.</div>
+<h2>Resposta 3, 04/12/2026, 17:39</h2>
+<div class="t">Coloquei as reservas no Storage, mas **sem colocar a chave dentro do HTML**. Qualquer aluno pode abrir o código-fonte da página e copiar o que estiver lá. Uma chave `stk_` dá acesso total à instância: com ela, alguém poderia apagar todas as reservas, preencher todas as vagas ou ler os dados dos alunos. A própria documentação do Storage diz para nunca expor a `stk_` no navegador e para usar um intermediário (proxy). Então a solução tem duas partes:
+
+```
+Página (HTML)  →  Worker (guarda a chave em segredo)  →  Storage
+```
+
+O Worker é um pequeno programa gratuito na Cloudflare. Ele faz só duas coisas:
+- **`GET /ocupacao`** devolve quantas vagas estão ocupadas em cada aula. Só números, nenhum dado de aluno.
+- **`POST /reservar`** confere as regras (horário existe, faltam mais de 2 horas, ainda há vaga) e grava a reserva.
+
+---
+
+## Arquivo 1 — `worker.js` (vai para a Cloudflare)
+
+```js
+// Intermediário entre a agenda e o Infrastructure Storage.
+// A chave fica num "secret" chamado STORAGE_KEY, nunca no código nem na página.
+
+const STORAGE = 'https://storage.manager.myinfrastructure.click';
+const COLECAO = 'reservas';
+const VAGAS_POR_AULA = 3;
+const ANTECEDENCIA_MIN_HORAS = 2;
+const DIAS_EXIBIDOS = 14;
+const FUSO_HORAS = 3; // horário de Brasília = UTC-3
+
+function horariosDoDia(diaSemana) {
+  if (diaSemana === 0) return [];
+  if (diaSemana === 6) return [8, 9, 10, 11];
+  return [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+}
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'content-type',
+};
+
+const json = (dados, status = 200) =&gt;
+  new Response(JSON.stringify(dados), {
+    status,
+    headers: { ...CORS, 'content-type': 'application/json; charset=utf-8' },
+  });
+
+// Lê a coleção inteira que bate com o filtro, página por página (máx. 200 por vez).
+async function listar(env, where) {
+  const itens = [];
+  for (let offset = 0; ; offset += 200) {
+    const q = new URLSearchParams({
+      where: JSON.stringify(where),
+      limit: '200',
+      offset: String(offset),
+    });
+    const r = await fetch(`${STORAGE}/collection/${COLECAO}?${q}`, {
+      headers: { 'x-api-key': env.STORAGE_KEY },
+    });
+    if (r.status === 404) return itens; // coleção ainda não existe: nenhuma reserva feita
+    if (!r.ok) throw new Error(`Storage respondeu ${r.status}`);
+    const { items, page } = await r.json();
+    itens.push(...items);
+    if (!page.hasMore) return itens;
+  }
+}
+
+async function gravar(env, doc) {
+  const r = await fetch(`${STORAGE}/collection/${COLECAO}`, {
+    method: 'POST',
+    headers: { 'x-api-key': env.STORAGE_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify(doc),
+  });
+  if (!r.ok) throw new Error(`Storage respondeu ${r.status}`);
+  return r.json(); // { id, saved: true }
+}
+
+function hojeEmBrasilia() {
+  return new Date(Date.now() - FUSO_HORAS * 3600000).toISOString().slice(0, 10);
+}
+
+async function ocupacao(env) {
+  const ativas = await listar(env, {
+    data: { $gte: hojeEmBrasilia() },
+    status: { $eq: 'ativa' },
+  });
+  const contagem = {};
+  for (const r of ativas) contagem[r.aula] = (contagem[r.aula] || 0) + 1;
+  return json(contagem);
+}
+
+async function reservar(req, env) {
+  const corpo = await req.json().catch(() =&gt; ({}));
+  const m = /^(\d{4})-(\d{2})-(\d{2})-(\d{1,2})$/.exec(String(corpo.aula || ''));
+  if (!m) return json({ erro: 'Aula inválida.' }, 400);
+
+  const [ano, mes, dia, hora] = [+m[1], +m[2], +m[3], +m[4]];
+  const data = `${m[1]}-${m[2]}-${m[3]}`;
+  const aula = `${data}-${hora}`;
+  const inicio = Date.UTC(ano, mes - 1, dia, hora + FUSO_HORAS);
+  const diaSemana = new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay();
+
+  if (!horariosDoDia(diaSemana).includes(hora)) return json({ erro: 'Não há aula nesse horário.' }, 400);
+  if (inicio - Date.now() &lt; ANTECEDENCIA_MIN_HORAS * 3600000) return json({ erro: 'Reservas encerradas para essa aula.' }, 409);
+  if (inicio - Date.now() &gt; (DIAS_EXIBIDOS + 1) * 86400000) return json({ erro: 'Data fora da agenda.' }, 400);
+
+  const filtro = { aula: { $eq: aula }, status: { $eq: 'ativa' } };
+  const antes = await listar(env, filtro);
+  if (antes.length &gt;= VAGAS_POR_AULA) return json({ erro: 'Aula lotada.' }, 409);
+
+  // nome e whatsapp já nascem como texto (vazios) para a próxima etapa poder preenchê-los:
+  // no Storage, o primeiro registro define o tipo de cada coluna.
+  const doc = { aula, data, hora, status: 'ativa', nome: '', whatsapp: '' };
+  const { id } = await gravar(env, doc);
+
+  // Duas pessoas podem reservar a última vaga no mesmo instante. Ficam as 3 primeiras
+  // reservas; a que passou do limite é marcada como excedente e não conta.
+  const depois = await listar(env, filtro);
+  depois.sort((x, y) =&gt; String(x.created_at).localeCompare(String(y.created_at)) || String(x.id).localeCompare(String(y.id)));
+  if (!depois.slice(0, VAGAS_POR_AULA).some(r =&gt; r.id === id)) {
+    await gravar(env, { ...doc, id, status: 'excedente' });
+    return json({ erro: 'Aula lotada.' }, 409);
+  }
+
+  return json({ ok: true, reserva: id });
+}
+
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    const { pathname } = new URL(req.url);
+    try {
+      if (req.method === 'GET' &amp;&amp; pathname === '/ocupacao') return await ocupacao(env);
+      if (req.method === 'POST' &amp;&amp; pathname === '/reservar') return await reservar(req, env);
+      return json({ erro: 'Rota inexistente.' }, 404);
+    } catch (e) {
+      return json({ erro: 'Falha ao falar com o Storage.' }, 502);
+    }
+  },
+};
+```
+
+---
+
+## Arquivo 2 — a agenda (substitui o seu HTML)
+
+O visual continua igual. As mudanças são estas:
+- a ocupação de exemplo saiu e as vagas reais vêm do Worker;
+- o botão "Continuar" virou "Reservar";
+- uma mensagem acima da lista confirma a reserva ou avisa se a vaga acabou;
+- a agenda se atualiza sozinha a cada minuto, para todos verem as mesmas vagas.
+
+A única linha que você precisa editar é a `const API = ...`, logo no começo do `&lt;script&gt;`.
+
+```html
+&lt;!DOCTYPE html&gt;
+&lt;html lang="pt-BR"&gt;
+&lt;head&gt;
+&lt;meta charset="UTF-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;title&gt;Agenda · Estúdio Alma Pilates&lt;/title&gt;
+&lt;style&gt;
+  :root {
+    --verde: #1F3D2B;
+    --verde-2: #2E5A40;
+    --verde-suave: #DCE6DA;
+    --creme: #F5EFE3;
+    --creme-2: #EDE4D3;
+    --branco: #FFFDF8;
+    --texto: #1F2A22;
+    --cinza: #8A8F86;
+    --borda: #E2D8C4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--creme);
+    color: var(--texto);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.com-barra { padding-bottom: 110px; }
+
+  /* Cabeçalho */
+  header {
+    background: var(--verde);
+    color: var(--creme);
+    padding: 28px 20px 24px;
+  }
+  .topo { max-width: 720px; margin: 0 auto; }
+  .marca {
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    opacity: .75;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 30px;
+    margin-top: 4px;
+  }
+  .subtitulo { margin-top: 8px; font-size: 15px; opacity: .85; }
+
+  main { max-width: 720px; margin: 0 auto; padding: 20px 0 32px; }
+
+  /* Faixa de dias */
+  .rotulo {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--cinza);
+    padding: 0 20px 10px;
+  }
+  .dias {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 4px 20px 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  .dia {
+    flex: 0 0 auto;
+    width: 76px;
+    padding: 10px 4px 12px;
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    background: var(--branco);
+    color: var(--texto);
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    scroll-snap-align: start;
+    transition: border-color .15s, background .15s;
+  }
+  .dia:hover:not(:disabled) { border-color: var(--verde-2); }
+  .dia-semana { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--cinza); }
+  .dia-num { font-size: 24px; font-weight: 600; line-height: 1.1; }
+  .dia-mes { font-size: 12px; color: var(--cinza); }
+  .dia-resumo {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--verde-2);
+    background: var(--verde-suave);
+    padding: 2px 7px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .dia.sem-vagas .dia-resumo { background: var(--creme-2); color: var(--cinza); }
+  .dia:disabled { opacity: .45; cursor: default; }
+  .dia:disabled .dia-resumo { background: transparent; color: var(--cinza); }
+  .dia.ativo { background: var(--verde); border-color: var(--verde); color: var(--creme); }
+  .dia.ativo .dia-semana, .dia.ativo .dia-mes { color: var(--creme); opacity: .8; }
+  .dia.ativo .dia-resumo { background: var(--creme); color: var(--verde); }
+
+  /* Lista de aulas */
+  .painel { padding: 8px 20px 0; }
+  .titulo-dia {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 22px;
+    margin: 8px 0 4px;
+  }
+  .regra { font-size: 14px; color: var(--cinza); margin-bottom: 16px; }
+
+  .mensagem {
+    font-size: 14px;
+    background: var(--verde-suave);
+    color: var(--verde);
+    padding: 12px 14px;
+    border-radius: 12px;
+    margin-bottom: 16px;
+  }
+  .mensagem:empty { display: none; }
+
+  .aulas { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .aula {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: var(--branco);
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .aula:hover:not(:disabled) { border-color: var(--verde-2); }
+  .aula.selecionada {
+    border-color: var(--verde);
+    box-shadow: 0 0 0 2px var(--verde) inset;
+  }
+  .aula:disabled { cursor: default; background: transparent; }
+  .aula:disabled .hora, .aula:disabled .detalhe { color: var(--cinza); }
+
+  .hora { font-size: 20px; font-weight: 600; min-width: 62px; color: var(--verde); }
+  .info { flex: 1; min-width: 0; }
+  .nome-aula { font-size: 15px; font-weight: 500; }
+  .detalhe { font-size: 13px; color: var(--cinza); margin-top: 2px; }
+
+  .vagas { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .bolinhas { display: flex; gap: 5px; }
+  .bolinha {
+    width: 11px; height: 11px; border-radius: 50%;
+    border: 1.5px solid var(--verde-2);
+  }
+  .bolinha.ocupada { background: var(--verde-2); }
+  .aula:disabled .bolinha { border-color: var(--cinza); }
+  .aula:disabled .bolinha.ocupada { background: var(--cinza); }
+  .texto-vagas { font-size: 13px; font-weight: 600; color: var(--verde-2); white-space: nowrap; }
+  .aula:disabled .texto-vagas { color: var(--cinza); font-weight: 500; }
+
+  .vazio {
+    text-align: center;
+    color: var(--cinza);
+    padding: 32px 16px;
+    border: 1.5px dashed var(--borda);
+    border-radius: 14px;
+  }
+
+  .legenda {
+    display: flex; gap: 18px; flex-wrap: wrap;
+    font-size: 13px; color: var(--cinza);
+    margin-top: 20px;
+  }
+  .legenda span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Barra inferior da seleção */
+  .barra {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--verde);
+    color: var(--creme);
+    padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+    transform: translateY(110%);
+    transition: transform .2s ease;
+    box-shadow: 0 -4px 20px rgba(0,0,0,.15);
+  }
+  .barra.visivel { transform: translateY(0); }
+  .barra-conteudo {
+    max-width: 720px; margin: 0 auto;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .barra-texto { flex: 1; min-width: 0; }
+  .barra-rotulo { font-size: 12px; opacity: .75; text-transform: uppercase; letter-spacing: 1px; }
+  .barra-aula { font-size: 16px; font-weight: 600; margin-top: 2px; }
+  .botao {
+    background: var(--creme);
+    color: var(--verde);
+    border: none;
+    border-radius: 12px;
+    padding: 13px 20px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .botao:disabled { opacity: .6; cursor: default; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+
+&lt;header&gt;
+  &lt;div class="topo"&gt;
+    &lt;div class="marca"&gt;Estúdio&lt;/div&gt;
+    &lt;h1&gt;Alma Pilates&lt;/h1&gt;
+    &lt;p class="subtitulo"&gt;Escolha o dia e o horário da sua aula.&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/header&gt;
+
+&lt;main&gt;
+  &lt;div class="rotulo"&gt;Próximas duas semanas&lt;/div&gt;
+  &lt;div class="dias" id="dias" role="tablist" aria-label="Dias"&gt;&lt;/div&gt;
+
+  &lt;section class="painel"&gt;
+    &lt;h2 class="titulo-dia" id="titulo-dia"&gt;&lt;/h2&gt;
+    &lt;p class="regra"&gt;Aulas de 50 minutos · até 3 alunos · reservas até 2 horas antes.&lt;/p&gt;
+    &lt;p class="mensagem" id="mensagem" aria-live="polite"&gt;&lt;/p&gt;
+    &lt;ul class="aulas" id="aulas"&gt;&lt;li class="vazio"&gt;Carregando vagas…&lt;/li&gt;&lt;/ul&gt;
+
+    &lt;div class="legenda"&gt;
+      &lt;span&gt;&lt;i class="bolinha"&gt;&lt;/i&gt; vaga livre&lt;/span&gt;
+      &lt;span&gt;&lt;i class="bolinha ocupada"&gt;&lt;/i&gt; vaga ocupada&lt;/span&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+&lt;/main&gt;
+
+&lt;div class="barra" id="barra" aria-live="polite"&gt;
+  &lt;div class="barra-conteudo"&gt;
+    &lt;div class="barra-texto"&gt;
+      &lt;div class="barra-rotulo"&gt;Aula escolhida&lt;/div&gt;
+      &lt;div class="barra-aula" id="barra-aula"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;button class="botao" id="reservar"&gt;Reservar&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+  // ---------- Onde estão as vagas ----------
+  // Endereço do seu Worker na Cloudflare (sem barra no final). A chave do Storage NÃO vai aqui.
+  const API = 'https://COLE-AQUI-O-ENDERECO-DO-WORKER.workers.dev';
+
+  // ---------- Regras do estúdio ----------
+  const VAGAS_POR_AULA = 3;
+  const DURACAO_MIN = 50;
+  const ANTECEDENCIA_MIN_HORAS = 2;
+  const DIAS_EXIBIDOS = 14;
+
+  // Horário de início das aulas por dia da semana (0 = domingo)
+  function horariosDoDia(data) {
+    const diaSemana = data.getDay();
+    if (diaSemana === 0) return [];                          // domingo: fechado
+    if (diaSemana === 6) return [8, 9, 10, 11];              // sábado: 8h às 11h
+    return [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // seg–sex: 7h às 19h
+  }
+
+  // ---------- Textos ----------
+  const DIAS_ABREV = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const DIAS_NOME = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const MESES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+  const doisDigitos = n =&gt; String(n).padStart(2, '0');
+  const chaveData = d =&gt; `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`;
+  const horaTexto = h =&gt; `${doisDigitos(h)}:00`;
+  const fimTexto = h =&gt; `${doisDigitos(h)}:${doisDigitos(DURACAO_MIN)}`;
+
+  const estado = {
+    diaSelecionado: null,
+    aulaSelecionada: null,
+    ocupacao: {},      // { "2026-11-04-7": 2, ... } vindo do Storage
+    carregado: false,
+  };
+
+  // ---------- Montagem da agenda ----------
+  function gerarAgenda() {
+    const agora = new Date();
+    const dias = [];
+    for (let i = 0; i &lt; DIAS_EXIBIDOS; i++) {
+      const data = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + i);
+      const aulas = horariosDoDia(data).map(hora =&gt; {
+        const inicio = new Date(data.getFullYear(), data.getMonth(), data.getDate(), hora);
+        const id = `${chaveData(data)}-${hora}`;
+        const ocupadas = Math.min(VAGAS_POR_AULA, estado.ocupacao[id] || 0);
+        const livres = VAGAS_POR_AULA - ocupadas;
+        let status;
+        if (inicio - agora &lt; ANTECEDENCIA_MIN_HORAS * 3600000) status = 'encerrada';
+        else if (livres &lt;= 0) status = 'lotada';
+        else status = 'disponivel';
+        return { id, hora, livres, status };
+      });
+      dias.push({ id: chaveData(data), indice: i, data, aulas });
+    }
+    return dias;
+  }
+
+  function vagasDoDia(dia) {
+    return dia.aulas
+      .filter(a =&gt; a.status === 'disponivel')
+      .reduce((soma, a) =&gt; soma + a.livres, 0);
+  }
+
+  function mostrarMensagem(texto) {
+    const el = document.getElementById('mensagem');
+    el.textContent = texto;
+    if (texto) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  // ---------- Conversa com o Storage (pelo Worker) ----------
+  async function atualizar() {
+    try {
+      const r = await fetch(`${API}/ocupacao`, { cache: 'no-store' });
+      if (!r.ok) throw new Error();
+      estado.ocupacao = await r.json();
+      estado.carregado = true;
+    } catch {
+      if (!estado.carregado) {
+        document.getElementById('aulas').innerHTML =
+          '&lt;li class="vazio"&gt;Não foi possível carregar as vagas agora. Tente recarregar a página.&lt;/li&gt;';
+        return;
+      }
+      // Se já tinha carregado antes, mantém o que está na tela.
+    }
+    render();
+  }
+
+  // ---------- Desenho da tela ----------
+  function renderDias(dias) {
+    const el = document.getElementById('dias');
+    el.innerHTML = '';
+    dias.forEach(dia =&gt; {
+      const b = document.createElement('button');
+      b.className = 'dia';
+      b.setAttribute('role', 'tab');
+
+      const vagas = vagasDoDia(dia);
+      let resumo;
+      if (dia.aulas.length === 0) {
+        resumo = 'Fechado';
+        b.disabled = true;
+      } else if (vagas === 0) {
+        resumo = dia.aulas.every(a =&gt; a.status === 'encerrada') ? 'Encerrado' : 'Lotado';
+        b.classList.add('sem-vagas');
+      } else {
+        resumo = `${vagas} ${vagas === 1 ? 'vaga' : 'vagas'}`;
+      }
+
+      const ativo = dia.id === estado.diaSelecionado;
+      if (ativo) b.classList.add('ativo');
+      b.setAttribute('aria-selected', ativo);
+
+      const rotulo = dia.indice === 0 ? 'Hoje' : dia.indice === 1 ? 'Amanhã' : DIAS_ABREV[dia.data.getDay()];
+      b.innerHTML = `
+        &lt;span class="dia-semana"&gt;${rotulo}&lt;/span&gt;
+        &lt;span class="dia-num"&gt;${dia.data.getDate()}&lt;/span&gt;
+        &lt;span class="dia-mes"&gt;${MESES_ABREV[dia.data.getMonth()]}&lt;/span&gt;
+        &lt;span class="dia-resumo"&gt;${resumo}&lt;/span&gt;`;
+
+      b.addEventListener('click', () =&gt; {
+        estado.diaSelecionado = dia.id;
+        estado.aulaSelecionada = null;
+        mostrarMensagem('');
+        render();
+      });
+      el.appendChild(b);
+    });
+  }
+
+  function renderAulas(dia) {
+    const d = dia.data;
+    const prefixo = dia.indice === 0 ? 'Hoje, ' : dia.indice === 1 ? 'Amanhã, ' : '';
+    document.getElementById('titulo-dia').textContent =
+      `${prefixo}${DIAS_NOME[d.getDay()]}, ${d.getDate()} de ${MESES_NOME[d.getMonth()]}`;
+
+    const lista = document.getElementById('aulas');
+    lista.innerHTML = '';
+
+    if (dia.aulas.length === 0) {
+      lista.innerHTML = '&lt;li class="vazio"&gt;Não há aulas neste dia.&lt;/li&gt;';
+      return;
+    }
+
+    dia.aulas.forEach(aula =&gt; {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.className = 'aula';
+      if (aula.id === estado.aulaSelecionada) b.classList.add('selecionada');
+
+      let textoVagas;
+      if (aula.status === 'encerrada') { textoVagas = 'Encerrada'; b.disabled = true; }
+      else if (aula.status === 'lotada') { textoVagas = 'Lotada'; b.disabled = true; }
+      else textoVagas = `${aula.livres} ${aula.livres === 1 ? 'vaga' : 'vagas'}`;
+
+      // Bolinha cheia = vaga ocupada; bolinha vazia = vaga livre
+      const ocupadas = VAGAS_POR_AULA - aula.livres;
+      const bolinhas = Array.from({ length: VAGAS_POR_AULA }, (_, i) =&gt;
+        `&lt;i class="bolinha ${i &lt; ocupadas ? 'ocupada' : ''}"&gt;&lt;/i&gt;`).join('');
+
+      b.innerHTML = `
+        &lt;span class="hora"&gt;${horaTexto(aula.hora)}&lt;/span&gt;
+        &lt;span class="info"&gt;
+          &lt;span class="nome-aula"&gt;Pilates&lt;/span&gt;
+          &lt;span class="detalhe" style="display:block"&gt;${horaTexto(aula.hora)} às ${fimTexto(aula.hora)}&lt;/span&gt;
+        &lt;/span&gt;
+        &lt;span class="vagas"&gt;
+          &lt;span class="bolinhas"&gt;${bolinhas}&lt;/span&gt;
+          &lt;span class="texto-vagas"&gt;${textoVagas}&lt;/span&gt;
+        &lt;/span&gt;`;
+      b.setAttribute('aria-label', `${horaTexto(aula.hora)}, ${textoVagas}`);
+
+      b.addEventListener('click', () =&gt; {
+        estado.aulaSelecionada = aula.id;
+        mostrarMensagem('');
+        render();
+      });
+
+      li.appendChild(b);
+      lista.appendChild(li);
+    });
+  }
+
+  function renderBarra(dia) {
+    const barra = document.getElementById('barra');
+    const aula = dia.aulas.find(a =&gt; a.id === estado.aulaSelecionada);
+    if (!aula) {
+      barra.classList.remove('visivel');
+      document.body.classList.remove('com-barra');
+      return;
+    }
+    const d = dia.data;
+    document.getElementById('barra-aula').textContent =
+      `${DIAS_ABREV[d.getDay()]}, ${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)} · ${horaTexto(aula.hora)} às ${fimTexto(aula.hora)}`;
+    barra.classList.add('visivel');
+    document.body.classList.add('com-barra');
+  }
+
+  function render() {
+    if (!estado.carregado) return;
+    const dias = gerarAgenda();
+
+    // Dia inicial: o primeiro com vaga; se nenhum tiver, o primeiro com aulas
+    if (!dias.some(d =&gt; d.id === estado.diaSelecionado)) {
+      const primeiro = dias.find(d =&gt; vagasDoDia(d) &gt; 0) || dias.find(d =&gt; d.aulas.length &gt; 0);
+      estado.diaSelecionado = primeiro.id;
+    }
+    const dia = dias.find(d =&gt; d.id === estado.diaSelecionado);
+
+    // Se a aula escolhida deixou de estar disponível (prazo ou lotação), desfaz a escolha
+    const escolhida = dia.aulas.find(a =&gt; a.id === estado.aulaSelecionada);
+    if (!escolhida || escolhida.status !== 'disponivel') estado.aulaSelecionada = null;
+
+    renderDias(dias);
+    renderAulas(dia);
+    renderBarra(dia);
+  }
+
+  // ---------- Reservar ----------
+  const botaoReservar = document.getElementById('reservar');
+  botaoReservar.addEventListener('click', async () =&gt; {
+    const aulaId = estado.aulaSelecionada;
+    if (!aulaId) return;
+    botaoReservar.disabled = true;
+    botaoReservar.textContent = 'Reservando…';
+    try {
+      const r = await fetch(`${API}/reservar`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ aula: aulaId }),
+      });
+      if (r.ok) {
+        estado.aulaSelecionada = null;
+        mostrarMensagem('Vaga reservada! Até a aula.');
+      } else if (r.status === 409) {
+        mostrarMensagem('Essa vaga acabou de ser ocupada ou passou do prazo. Escolha outro horário.');
+      } else {
+        mostrarMensagem('Não foi possível reservar agora. Tente de novo em instantes.');
+      }
+    } catch {
+      mostrarMensagem('Sem conexão. Verifique a internet e tente de novo.');
+    }
+    botaoReservar.disabled = false;
+    botaoReservar.textContent = 'Reservar';
+    await atualizar();
+  });
+
+  // ---------- Início ----------
+  atualizar().then(() =&gt; {
+    document.querySelector('.dia.ativo')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  });
+
+  // A cada minuto: busca as vagas de novo (para todos verem o mesmo) e fecha aulas no limite de 2 horas
+  setInterval(atualizar, 60000);
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+```
+
+---
+
+## O que você faz com isso
+
+1. **Crie o Worker.** Faça uma conta grátis em cloudflare.com, entre em **Workers &amp; Pages**, crie um Worker (o modelo "Hello World" serve) e clique em editar o código. Apague o que estiver lá, cole o `worker.js` e publique (Deploy).
+2. **Guarde a chave no Worker.** Nas configurações do Worker, em **Variables and Secrets**, adicione um item do tipo **Secret**:
+   - nome: `STORAGE_KEY`
+   - valor: a sua chave real `stk_…`
+
+   Ela fica criptografada lá e nunca aparece na página.
+3. **Copie o endereço do Worker**, algo como `https://agenda-alma.seu-nome.workers.dev`. Abra `https://…workers.dev/ocupacao` no navegador. Se aparecer `{}`, está funcionando: ainda não há reservas.
+4. **Cole esse endereço na linha `const API = '…'`** do HTML.
+5. **Publique o HTML** onde ele já fica hoje. Faça uma reserva de teste e abra a página em outro celular: a vaga deve aparecer ocupada lá também.
+6. **Para ver as reservas**, abra a instância no painel do Storage. Elas ficam na coleção `reservas`, criada sozinha na primeira reserva.
+
+## O que ainda falta (importante antes de divulgar aos alunos)
+
+- **A reserva ainda não tem nome.** Ela ocupa a vaga, mas você não sabe quem vem, e qualquer pessoa pode clicar "Reservar" várias vezes e encher a agenda. A próxima etapa (nome, WhatsApp e Pix) resolve isso. Os campos `nome` e `whatsapp` já existem em cada reserva, vazios, justamente para essa etapa se encaixar sem refazer nada.
+- **Não há cancelamento.** Se um aluno desistir, a vaga continua ocupada até alguém mudar o `status` daquela reserva para algo diferente de `ativa`.
+- **Corrida pela última vaga.** Se duas pessoas reservarem a última vaga no mesmo segundo, o Worker mantém a primeira e responde à segunda que a aula lotou. Não deve haver overbooking.</div></body></html>

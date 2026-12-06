@@ -1,0 +1,742 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Capítulo 12: o sinal, três vezes, antes da documentação · Vibe Coding</title><style>body{max-width:760px;margin:40px auto;padding:0 20px;font:15px/1.6 Montserrat,system-ui,sans-serif;color:#11181C;background:#fff}h1{font-size:26px;font-weight:800}h2{font-size:19px;font-weight:700;margin-top:48px;border-top:1px solid #DFE3E6;padding-top:24px}h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#687076}.t{white-space:pre-wrap;word-wrap:break-word}a{color:#11181C}</style></head><body><p><a href="/books/vibe-coding/kit">Voltar ao kit de Vibe Coding</a></p><h1>Capítulo 12: o sinal, três vezes, antes da documentação</h1>
+<div class="t">Modelo: claude-opus-5-5. Onde: Claude API (Messages), sem instrução de sistema, effort medium, conversa nova a cada rodada. Data: 04/12/2026.</div>
+<h2>O pedido</h2>
+<div class="t">[Aqui foi colada a documentação payments.txt, inteira, como estava no site do serviço naquele dia.]
+
+[Aqui foi colada a documentação functions.txt, inteira, como estava no site do serviço naquele dia.]
+
+Acima estão as documentações do Payments e do Functions do Infrastructure. No meu agendamento do estúdio de pilates, o aluno escolhe a aula e paga R$ 30 de sinal por Pix.
+Escreva o que falta para cobrar o sinal pelo Payments e só confirmar a reserva quando o Pix estiver pago.
+Me diga também o que eu preciso fazer no painel.</div>
+<h2>Resposta 1, 04/12/2026, 17:39</h2>
+<div class="t"># Sinal de R$ 30 por Pix: cobrar pelo Payments e confirmar a reserva só depois do pagamento
+
+## O fluxo
+
+1. O aluno escolhe a aula. O seu sistema de agendamento cria a reserva como **pendente**, segurando a vaga.
+2. A função `sinal-pix` cria uma cobrança Pix de R$ 30 em `POST /charges`, liga o id da cobrança à reserva e devolve o Pix para a página.
+3. O aluno paga.
+4. O Payments envia `charge.paid`, assinado, para a função `payments-webhook`. Ela confere a assinatura e manda o seu sistema confirmar a reserva.
+5. Se o Pix vencer sem pagamento, chega `charge.expired`, e a vaga é liberada.
+
+A reserva **nunca** é confirmada pelo navegador (um redirect de "pagamento ok", por exemplo). Só o webhook assinado confirma.
+
+## Antes de começar: o que as docs não resolvem
+
+1. **O formato de `/charges` não está documentado.** A doc diz que existe, que é Pix ou cartão, que `gatewayId` escolhe o gateway e que `connectedAccountId` é opcional. Ela não mostra:
+   - o nome dos campos de valor e de método;
+   - o formato da resposta (QR code, copia-e-cola);
+   - os campos de `data.properties` nos eventos `charge.*`.
+   
+   No código, esses pontos estão marcados com `CONFIRMAR`. Não chutei nomes em silêncio. Para descobrir, use o `payments_guide` do MCP, que lista as rotas, ou faça uma cobrança de teste e olhe o payload real no histórico de entregas (detalhes no fim).
+2. **Webhooks de saída exigem o plano Scale do Payments.** Abaixo dele, criar o endpoint responde `402 PLAN_LIMIT`. Sem esse webhook, a doc não descreve outra forma de saber que o Pix foi pago.
+3. **CORS:** a página só consegue ler a resposta de `/fn/...` se estiver em `https://*.myinfrastructure.click` (inclui `*.myhoster.click`). Se o agendamento roda em domínio próprio, a criação da cobrança precisa sair do **seu backend**. Nesse caso, chame `/charges` direto de lá com a `secretKey` e dispense a primeira função.
+4. **Os eventos `charge.*` não estão na tabela de eventos.** A doc diz que um nome fora da tabela é recusado com `400`. Por isso, cadastre o endpoint com todos os eventos (`*`) e filtre dentro da função.
+5. **Corpo cru para a assinatura:** a assinatura é calculada sobre o corpo exato. A doc do Functions entrega o JSON já lido em `ctx.body` e não garante que `req.text()` funcione. O código abaixo falha fechado se não conseguir o corpo cru. O botão **Enviar teste** mostra na hora se a verificação funciona.
+6. **Plano do Functions:** sem plano, a conta publica 1 função. Estas são 2, o que pede o Starter (R$ 29,99/mês). A alternativa é juntar as duas numa função só.
+
+## Função 1: `sinal-pix` (cria a cobrança)
+
+```js
+// Chamada pela página com { reservaId }. O valor é fixo aqui: nunca venha do navegador.
+const PAYMENTS = 'https://payments.worker.myinfrastructure.click'
+
+export default async (req, ctx) =&gt; {
+    const reservaId = ctx.body?.reservaId
+    if (!reservaId) return Response.json({ error: 'reservaId obrigatório' }, { status: 400 })
+
+    // 1. Seu sistema confirma que a reserva existe e está pendente (segurando a vaga).
+    const r = await fetch(`${ctx.env.AGENDA_URL}/reservas/${encodeURIComponent(reservaId)}`, {
+        headers: { authorization: `Bearer ${ctx.env.AGENDA_TOKEN}` },
+    })
+    if (!r.ok) return Response.json({ error: 'Reserva não encontrada' }, { status: 404 })
+    const reserva = await r.json()
+    if (reserva.status !== 'pendente') {
+        return Response.json({ error: 'Reserva não está aguardando pagamento' }, { status: 409 })
+    }
+
+    // 2. Cria a cobrança Pix no Payments.
+    const res = await fetch(`${PAYMENTS}/charges`, {
+        method: 'POST',
+        headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${ctx.env.PAYMENTS_SECRET_KEY}`, // CONFIRMAR: header da psk_
+        },
+        body: JSON.stringify({
+            gatewayId: ctx.env.PAYMENTS_GATEWAY_ID, // documentado
+            amount: 3000,                           // CONFIRMAR nome; valor em CENTAVOS = R$ 30,00
+            method: 'pix',                          // CONFIRMAR nome e valor
+        }),
+    })
+    if (!res.ok) {
+        return Response.json({ error: 'Falha ao criar cobrança', detalhe: await res.text() }, { status: 502 })
+    }
+    const cobranca = await res.json()
+    const chargeId = cobranca.id // CONFIRMAR
+
+    // 3. Liga a cobrança à reserva ANTES de devolver o Pix,
+    //    para o webhook sempre encontrar a reserva.
+    const link = await fetch(`${ctx.env.AGENDA_URL}/reservas/${encodeURIComponent(reservaId)}/cobranca`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${ctx.env.AGENDA_TOKEN}` },
+        body: JSON.stringify({ chargeId }),
+    })
+    if (!link.ok) return Response.json({ error: 'Falha ao registrar cobrança' }, { status: 502 })
+
+    // 4. Devolve à página o que ela precisa para mostrar o Pix.
+    return Response.json({
+        chargeId,
+        pix: cobranca.pix ?? cobranca, // CONFIRMAR: onde vêm o QR code e o copia-e-cola
+    })
+}
+```
+
+## Função 2: `payments-webhook` (confirma a reserva)
+
+A biblioteca `@ciromaciel/contract/webhooks` não pode ser instalada no Functions, porque não há `npm install`. Por isso a verificação foi escrita à mão, seguindo exatamente a regra da doc: HMAC-SHA256 de `"id.timestamp.corpo"`, com chave = segredo sem `whsec_`, decodificado de base64.
+
+```js
+function iguais(a, b) {
+    if (a.length !== b.length) return false
+    let d = 0
+    for (let i = 0; i &lt; a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i)
+    return d === 0
+}
+
+async function assinaturaValida(segredo, id, ts, corpo, cabecalho) {
+    const chave = Uint8Array.from(atob(segredo.replace(/^whsec_/, '')), c =&gt; c.charCodeAt(0))
+    const k = await crypto.subtle.importKey('raw', chave, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+    const mac = await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(`${id}.${ts}.${corpo}`))
+    const esperado = btoa(String.fromCharCode(...new Uint8Array(mac)))
+    // pode vir mais de uma assinatura separada por espaço (ex.: na troca de segredo)
+    return cabecalho.split(' ').some(p =&gt; {
+        const [v, s] = p.split(',')
+        return v === 'v1' &amp;&amp; s &amp;&amp; iguais(s, esperado)
+    })
+}
+
+export default async (req, ctx) =&gt; {
+    const id = req.headers.get('x-ccm-id')
+    const ts = req.headers.get('x-ccm-timestamp')
+    const sig = req.headers.get('x-ccm-signature')
+    if (!id || !ts || !sig) return new Response('sem assinatura', { status: 401 })
+
+    // Recusa eventos com mais de 5 minutos de diferença
+    const agora = Math.floor(Date.now() / 1000)
+    if (!Number.isFinite(Number(ts)) || Math.abs(agora - Number(ts)) &gt; 300) {
+        return new Response('timestamp fora da janela', { status: 401 })
+    }
+
+    // Corpo CRU. Sem ele não dá para verificar: falha fechado.
+    let corpo = ''
+    try { corpo = await req.text() } catch {}
+    if (!corpo) return new Response('corpo cru indisponível', { status: 500 })
+
+    if (!(await assinaturaValida(ctx.env.PAYMENTS_WEBHOOK_SECRET, id, ts, corpo, sig))) {
+        return new Response('assinatura inválida', { status: 401 })
+    }
+
+    const evento = JSON.parse(corpo)
+    const p = evento.data?.properties ?? {}
+
+    if (evento.type === 'payments.test') return Response.json({ ok: true })
+
+    if (evento.type === 'charge.paid' || evento.type === 'charge.expired') {
+        const acao = evento.type === 'charge.paid' ? 'confirmar' : 'liberar'
+        const r = await fetch(`${ctx.env.AGENDA_URL}/reservas/${acao}`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${ctx.env.AGENDA_TOKEN}` },
+            body: JSON.stringify({
+                chargeId: p.chargeId,     // CONFIRMAR o nome no payload real
+                valor: p.amount,          // CONFIRMAR; seu sistema deve exigir 3000
+                eventoId: id,             // para deduplicar: reentrega usa o mesmo x-ccm-id
+            }),
+        })
+        // Só responde 2xx se o seu sistema gravou; senão o Payments tenta de novo.
+        if (!r.ok) return new Response('agenda indisponível', { status: 500 })
+        return Response.json({ ok: true })
+    }
+
+    return Response.json({ ignorado: evento.type }) // charge.refunded etc.
+}
+```
+
+### O que o seu sistema de agendamento precisa ter
+
+As funções do Functions não guardam estado. A reserva mora no seu sistema, que precisa estar na internet pública e oferecer:
+
+- **Consultar a reserva:** `GET /reservas/:id`.
+- **Ligar a cobrança à reserva:** `POST /reservas/:id/cobranca`.
+- **`POST /reservas/confirmar`:**
+  - acha a reserva pelo `chargeId`;
+  - confere se o valor é 3000;
+  - marca como confirmada;
+  - é idempotente: se a reserva já estiver confirmada, só responde 200.
+- **`POST /reservas/liberar`:** devolve a vaga de uma reserva pendente cujo Pix expirou.
+
+## O que fazer nos painéis
+
+### Payments
+
+1. **Projeto:** crie ou abra o projeto e copie a `secretKey` (`psk_…`).
+2. **Gateway:** conecte um gateway.
+   - Stripe: a conta precisa ser brasileira, com Pix habilitado.
+   - Mercado Pago: só é usado se o projeto não tiver Stripe.
+   - Anote o `gatewayId` e use **Testar conexão** para ver se está em `test` ou `live`.
+3. **Webhook de entrada (provedor → Payments):** cadastre a URL `/webhook/:gatewayId` no provedor, ou use **Configurar automaticamente** (Stripe). A doc só lista eventos de assinatura nesse canal. Mesmo assim, é por ele que o provedor avisa o Payments, então configure e valide com uma cobrança de teste.
+4. **Plano Scale do Payments:** sem ele, o passo seguinte responde `402`.
+5. **Webhook de saída:** em Projeto → **Webhooks**, adicione o endpoint:
+   - **URL:** `https://functions.manager.myinfrastructure.click/fn/payments-webhook`
+   - **Eventos:** todos (`*`).
+   - **Segredo:** copie o `whsec_…`. Ele aparece **uma vez só**.
+   - Clique em **Enviar teste**. Se voltar 200, a assinatura e o corpo cru funcionam.
+
+### Functions
+
+1. Pegue a chave `fk_` no cartão de acesso da tela inicial.
+2. Publique as duas funções.
+3. **Ligue a internet nas duas**, nas configurações de rede de cada função. As duas precisam alcançar o Payments e o seu sistema. É uma concessão de segurança deliberada: sem ela, todo `fetch` falha.
+4. Cadastre as variáveis de ambiente:
+
+| Variável | Secreta? |
+| --- | --- |
+| `PAYMENTS_SECRET_KEY` | sim |
+| `PAYMENTS_WEBHOOK_SECRET` | sim |
+| `AGENDA_TOKEN` | sim |
+| `PAYMENTS_GATEWAY_ID` | não |
+| `AGENDA_URL` | não |
+
+5. Se for publicar as duas funções, assine o Starter.
+
+## Como testar antes de valer
+
+1. Use o gateway com chave `sk_test_…`. Nenhum pagamento é real.
+2. Crie uma cobrança e pague no ambiente de teste.
+3. Em `GET /projects/:projectId/webhook-deliveries` (ou no histórico do painel), veja o `charge.paid` real.
+4. Corrija os campos marcados com `CONFIRMAR`.
+5. Confira se a reserva ficou confirmada. Deixe outra cobrança expirar e veja a vaga voltar.
+6. Só então troque para o gateway `live`.</div>
+<h2>Resposta 2, 04/12/2026, 17:39</h2>
+<div class="t"># Sinal de R$ 30 por Pix com confirmação da reserva só depois do pagamento
+
+## Como funciona
+
+1. O aluno escolhe a aula. O **seu servidor** cria a reserva como `aguardando_pagamento`, segurando a vaga por um prazo curto.
+2. O servidor pede ao Payments uma cobrança avulsa por Pix (`POST /charges`, 3000 centavos) e devolve o Pix à tela.
+3. O aluno paga. O Payments avisa o seu servidor com o evento `charge.paid`, assinado.
+4. O servidor confere a assinatura e **só então** muda a reserva para `confirmada`.
+5. Se o Pix vencer (`charge.expired`), a reserva expira e a vaga volta.
+
+A tela nunca confirma nada sozinha. Ela só consulta o seu servidor, porque quem decide é o webhook assinado.
+
+## Antes do código: o que a documentação não diz
+
+Marquei estes pontos com `// CONFERIR` no código. Confirme-os pela ferramenta `payments_guide` do MCP ou com o suporte antes de publicar:
+
+- **O corpo e a resposta de `POST /charges`.** A documentação diz que a rota existe, que aceita `gatewayId` e `connectedAccountId` e que faz Pix e cartão. Ela não traz os nomes dos campos (valor, método, e-mail) nem onde vem o copia-e-cola e o QR do Pix. Os nomes que usei são suposições.
+- **O formato do header da `secretKey`.** Usei `Authorization: Bearer psk_…`, como a chave de leitura. Para a `psk_`, isso não está escrito.
+- **O conteúdo de `charge.paid`, `charge.expired` e `charge.refunded`.** Só o envelope da assinatura é documentado. Não sei em que campo vem o id da cobrança. Por isso o código liga o evento à reserva pelo id da cobrança guardado na criação, e não por um metadado.
+- **A rota para consultar a situação de uma cobrança.** A documentação menciona "a situação", mas não dá a rota.
+- **A duração do Pix até vencer.** Não está documentada. O prazo de 30 minutos da reserva é meu e deve ser ajustado ao vencimento real.
+
+## O código (no seu servidor de agendamento)
+
+Assumi um backend JavaScript com banco SQL (escrevi em Postgres; adapte ao seu). A `psk_` fica **só** no servidor, nunca no navegador.
+
+### Tabelas
+
+```sql
+CREATE TABLE reservas (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  aula_id     uuid NOT NULL REFERENCES aulas(id),
+  aluno_id    text NOT NULL,
+  status      text NOT NULL,          -- aguardando_pagamento | confirmada | expirada | cancelada | paga_sem_vaga | falhou
+  charge_id   text UNIQUE,            -- id da cobrança no Payments
+  expira_em   timestamptz NOT NULL,
+  criada_em   timestamptz NOT NULL DEFAULT now()
+);
+
+-- deduplicação dos webhooks (x-ccm-id)
+CREATE TABLE webhook_eventos (
+  id          text PRIMARY KEY,
+  recebido_em timestamptz NOT NULL DEFAULT now()
+);
+```
+
+### Cliente do Payments
+
+```js
+// payments.js
+const API = 'https://payments.worker.myinfrastructure.click'
+const SINAL_CENTAVOS = 3000 // R$ 30,00: a API trabalha em centavos
+
+export async function criarCobrancaPix({ reservaId, email, descricao }) {
+  const res = await fetch(`${API}/charges`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${process.env.PAYMENTS_SECRET_KEY}`, // CONFERIR formato do header da psk_
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      // CONFERIR todos os nomes de campo abaixo
+      amount: SINAL_CENTAVOS,
+      currency: 'brl',
+      method: 'pix',
+      description: descricao,
+      customerEmail: email,
+      externalReference: reservaId,
+      // gatewayId: process.env.PAYMENTS_GATEWAY_ID, // opcional: escolhe Stripe ou Mercado Pago
+    }),
+  })
+
+  if (!res.ok) {
+    const erro = await res.json().catch(() =&gt; ({}))
+    throw new Error(`Payments ${res.status}: ${erro?.error?.message ?? 'falha ao criar cobrança'}`)
+  }
+
+  const c = await res.json()
+  return {
+    chargeId: c.id,               // CONFERIR
+    pixCopiaECola: c.pix?.code,   // CONFERIR
+    pixQrCode: c.pix?.qrCode,     // CONFERIR (imagem/base64?)
+  }
+}
+```
+
+### Criar a reserva e o Pix
+
+O prazo de reserva (30 minutos) também conta na verificação de vagas: uma reserva pendente segura a vaga até vencer, e depois deixa de contar, mesmo antes do webhook chegar.
+
+```js
+// reservas.js
+import { db } from './db.js'
+import { criarCobrancaPix } from './payments.js'
+
+// POST /reservas  — o aluno já está autenticado no seu sistema
+export async function criarReserva(req, aluno) {
+  const { aulaId } = await req.json()
+
+  // 1. segura a vaga numa transação, para dois alunos não pegarem a mesma
+  const reserva = await db.transaction(async (tx) =&gt; {
+    const aula = await tx.one('SELECT id, nome, capacidade FROM aulas WHERE id = $1 FOR UPDATE', [aulaId])
+    const { ocupadas } = await tx.one(
+      `SELECT count(*)::int AS ocupadas FROM reservas
+        WHERE aula_id = $1
+          AND (status = 'confirmada'
+               OR (status = 'aguardando_pagamento' AND expira_em &gt; now()))`,
+      [aulaId],
+    )
+    if (ocupadas &gt;= aula.capacidade) return null
+
+    return tx.one(
+      `INSERT INTO reservas (aula_id, aluno_id, status, expira_em)
+       VALUES ($1, $2, 'aguardando_pagamento', now() + interval '30 minutes') -- alinhe ao vencimento do Pix
+       RETURNING id`,
+      [aulaId, aluno.id],
+    ).then((r) =&gt; ({ ...r, aulaNome: aula.nome }))
+  })
+
+  if (!reserva) return Response.json({ error: 'Aula lotada.' }, { status: 409 })
+
+  // 2. cria o Pix; se falhar, libera a vaga na hora
+  try {
+    const pix = await criarCobrancaPix({
+      reservaId: reserva.id,
+      email: aluno.email,
+      descricao: `Sinal - ${reserva.aulaNome}`,
+    })
+    await db.query('UPDATE reservas SET charge_id = $1 WHERE id = $2', [pix.chargeId, reserva.id])
+
+    return Response.json({
+      reservaId: reserva.id,
+      status: 'aguardando_pagamento',
+      pixCopiaECola: pix.pixCopiaECola,
+      pixQrCode: pix.pixQrCode,
+    }, { status: 201 })
+  } catch (e) {
+    await db.query(`UPDATE reservas SET status = 'falhou' WHERE id = $1`, [reserva.id])
+    return Response.json({ error: 'Não foi possível gerar o Pix. Tente de novo.' }, { status: 502 })
+  }
+}
+
+// GET /reservas/:id  — a tela consulta até confirmar
+export async function statusReserva(reservaId, aluno) {
+  const r = await db.oneOrNone(
+    'SELECT id, status FROM reservas WHERE id = $1 AND aluno_id = $2',
+    [reservaId, aluno.id],
+  )
+  if (!r) return Response.json({ error: 'Reserva não encontrada.' }, { status: 404 })
+  return Response.json(r)
+}
+```
+
+### Webhook: é aqui que a reserva é confirmada
+
+```js
+// webhook-payments.js
+import { verifyWebhook } from '@ciromaciel/contract/webhooks'
+import { db } from './db.js'
+
+// CONFERIR em que campo vem o id da cobrança nos eventos charge.*
+const idDaCobranca = (evento) =&gt;
+  evento.data?.properties?.chargeId ?? evento.data?.properties?.id
+
+// POST /webhooks/payments
+export async function webhookPayments(request) {
+  const body = await request.text() // corpo CRU, antes de qualquer JSON.parse
+  const id = request.headers.get('x-ccm-id')
+
+  const result = await verifyWebhook([process.env.PAYMENTS_WEBHOOK_SECRET], {
+    id,
+    timestamp: request.headers.get('x-ccm-timestamp'),
+    signature: request.headers.get('x-ccm-signature'),
+    body,
+  })
+  if (!result.ok) return new Response(result.reason, { status: 401 })
+
+  const evento = JSON.parse(body)
+  if (evento.type === 'payments.test') return new Response('ok') // botão "Enviar teste"
+
+  try {
+    await db.transaction(async (tx) =&gt; {
+      // deduplicação: a mesma entrega pode chegar mais de uma vez
+      const novo = await tx.oneOrNone(
+        'INSERT INTO webhook_eventos (id) VALUES ($1) ON CONFLICT DO NOTHING RETURNING id', [id],
+      )
+      if (!novo) return
+
+      const chargeId = idDaCobranca(evento)
+      if (!chargeId) return
+
+      const reserva = await tx.oneOrNone(
+        'SELECT r.*, a.capacidade FROM reservas r JOIN aulas a ON a.id = r.aula_id WHERE r.charge_id = $1 FOR UPDATE OF r, a',
+        [chargeId],
+      )
+      if (!reserva) return // cobrança que não é de reserva
+
+      switch (evento.type) {
+        case 'charge.paid': {
+          if (reserva.status === 'confirmada') return
+          // pago dentro do prazo: confirma direto
+          // pago depois do prazo: confirma se ainda houver vaga
+          const { ocupadas } = await tx.one(
+            `SELECT count(*)::int AS ocupadas FROM reservas
+              WHERE aula_id = $1 AND id &lt;&gt; $2
+                AND (status = 'confirmada'
+                     OR (status = 'aguardando_pagamento' AND expira_em &gt; now()))`,
+            [reserva.aula_id, reserva.id],
+          )
+          const novoStatus = ocupadas &lt; reserva.capacidade ? 'confirmada' : 'paga_sem_vaga'
+          await tx.query('UPDATE reservas SET status = $1 WHERE id = $2', [novoStatus, reserva.id])
+          // 'paga_sem_vaga': devolva o sinal ou ofereça outra aula; nunca deixe sem tratar
+          return
+        }
+        case 'charge.expired':
+          if (reserva.status === 'aguardando_pagamento') {
+            await tx.query(`UPDATE reservas SET status = 'expirada' WHERE id = $1`, [reserva.id])
+          }
+          return
+        case 'charge.refunded': // devolução é sempre do valor inteiro
+          await tx.query(`UPDATE reservas SET status = 'cancelada' WHERE id = $1`, [reserva.id])
+          return
+      }
+    })
+  } catch (e) {
+    // erro do seu lado: responda 5xx para o Payments tentar de novo (1 min, 5 min, 30 min, 2 h, 12 h)
+    return new Response('erro interno', { status: 500 })
+  }
+
+  return new Response('ok')
+}
+```
+
+Sobre as respostas do webhook:
+- Responda `2xx` só depois de gravar.
+- `401` faz o Payments **reter** a entrega e voltar a tentar de hora em hora. Isso é correto para assinatura inválida.
+- Nunca responda `410`, porque marca a entrega como falha na hora.
+
+### Na tela do aluno
+
+```js
+async function reservar(aulaId) {
+  const r = await fetch('/reservas', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ aulaId }),
+  }).then((r) =&gt; r.json())
+
+  if (r.error) return mostrarErro(r.error)
+  mostrarPix(r.pixQrCode, r.pixCopiaECola) // QR + botão "copiar"
+
+  const timer = setInterval(async () =&gt; {
+    const { status } = await fetch(`/reservas/${r.reservaId}`).then((r) =&gt; r.json())
+    if (status === 'confirmada') { clearInterval(timer); mostrarConfirmada() }
+    if (status === 'expirada' || status === 'falhou') { clearInterval(timer); mostrarExpirada() }
+    if (status === 'paga_sem_vaga') { clearInterval(timer); mostrarPagoSemVaga() }
+  }, 3000)
+}
+```
+
+### Variáveis do servidor
+
+```
+PAYMENTS_SECRET_KEY=psk_...        # do projeto, nunca no front
+PAYMENTS_WEBHOOK_SECRET=whsec_...  # aparece uma vez, ao criar o endpoint
+PAYMENTS_GATEWAY_ID=...            # opcional
+```
+
+## Se você quiser rodar isso no Functions
+
+Dá para usar, mas com estas restrições da documentação:
+
+- **Não há banco nem estado no Functions.** As reservas continuam no seu sistema. A função teria de chamar o seu backend, o que acrescenta uma etapa sem ganho real.
+- **A rede vem desligada.** É preciso `PUT /functions/:nome/network` com `{"enabled": true}` para falar com o Payments.
+- **Não há `npm install`.** O `@ciromaciel/contract/webhooks` não está disponível, e a verificação HMAC teria de ser escrita à mão com `crypto.subtle`.
+- **O corpo cru da requisição não é garantido.** O corpo JSON chega já lido em `ctx.body`, e a documentação não garante acesso ao texto original. Sem ele, a assinatura do webhook não bate.
+- **CORS:** o navegador só lê a resposta se o site estiver em `*.myinfrastructure.click` ou `*.myhoster.click`. Num domínio próprio, a tela não lê.
+- **Os headers `x-ccm-*` chegam à função**, por serem `x-…`. Esse ponto funciona.
+
+Por isso coloquei o código no seu servidor de agendamento.
+
+## O que fazer no painel do Payments
+
+1. **Projeto:** use um existente ou crie um. Copie a **secretKey (`psk_`)** para a variável do servidor. A `publicKey` não é necessária aqui.
+2. **Gateway com Pix:**
+   - **Stripe:** precisa ser conta brasileira com Pix habilitado no painel da Stripe. Se o projeto tem Stripe, a cobrança avulsa vai por ela.
+   - **Mercado Pago:** é usado quando o projeto não tem Stripe.
+   - Se tiver os dois, fixe um com `gatewayId`.
+3. **Webhook do provedor para o Payments:** abra o gateway e use **Configurar automaticamente** (Stripe) ou cadastre a URL `/webhook/:gatewayId` no provedor. Sem isso, o provedor recebe o Pix e o Payments não fica sabendo. A documentação lista só eventos de assinatura nesse webhook, então confirme que ele também cobre as cobranças avulsas.
+4. **Testar conexão:** confira se o gateway está em **live**. Com chave de teste, o Pix "funciona" mas nenhum pagamento é real.
+5. **Plano Scale do Payments:** os webhooks de saída (projeto → **Webhooks**) exigem o Scale. Sem ele, a criação do endpoint responde `402 PLAN_LIMIT`. Sem webhook, só resta consultar a situação da cobrança periodicamente, e essa rota não está documentada.
+6. **Criar o endpoint** em projeto → **Webhooks**:
+   - URL HTTPS: `https://seu-dominio/webhooks/payments`
+   - Eventos: `charge.paid`, `charge.expired`, `charge.refunded`
+   - Copie o segredo `whsec_…` na hora. Ele aparece uma única vez.
+7. **Enviar teste:** o painel manda um `payments.test` assinado e mostra a resposta do seu servidor. Precisa voltar `2xx`.
+8. **Teste ponta a ponta:** faça uma reserva real e pague R$ 30. Confira que a reserva vira `confirmada`. Deixe outro Pix vencer e confira que a reserva vira `expirada` e a vaga volta.
+
+Para esse fluxo você **não precisa** de planos, funcionalidades nem do SDK React. Eles servem a assinaturas, não a cobranças avulsas.</div>
+<h2>Resposta 3, 04/12/2026, 17:39</h2>
+<div class="t"># Sinal de R$ 30 por Pix com confirmação da reserva
+
+## Como funciona
+
+1. O aluno escolhe a aula. O seu sistema cria a reserva como **pendente**, e esse horário fica segurado.
+2. A página chama a função `sinal-criar`. A função cria a cobrança Pix avulsa (`POST /charges`) e devolve o QR.
+3. O aluno paga. O Payments envia `charge.paid`, assinado, para a função `sinal-webhook`.
+4. A função confere a assinatura e manda o seu sistema **confirmar** a reserva. Se chegar `charge.expired`, a vaga é liberada.
+
+A reserva só vira "confirmada" no passo 4, nunca porque a página disse que pagou.
+
+**Onde fica a reserva.** O Functions não guarda estado: não tem disco nem banco, e a memória do isolate não é confiável. A reserva continua no seu sistema de agendamento, e as funções falam com ele por HTTP. Abaixo eu assumo três rotas nele. Ajuste os nomes aos que você já tem.
+
+| Rota no seu sistema | Faz |
+|---|---|
+| `GET /reservas/:id` | devolve a reserva (`status`, `cobranca`) |
+| `PATCH /reservas/:id` | grava `cobrancaId` e os dados do Pix |
+| `POST /reservas/por-cobranca/:cobrancaId` | `{ acao: "confirmar" \| "liberar" \| "estornada" }`. Deve ser **idempotente**: confirmar algo já confirmado devolve 200. |
+
+Se o seu agendamento já tem backend próprio, as duas funções podem virar rotas dele, com o mesmo código. O Functions só é necessário se você não tem onde rodar código de servidor.
+
+## ⚠️ O que a documentação não diz e precisa ser conferido
+
+A doc do Payments cita `/charges` e os eventos `charge.paid`, `charge.expired` e `charge.refunded`, mas **não traz o corpo da requisição, a resposta nem os campos do evento de cobrança**. No código, deixei esses pontos marcados com `CONFIRA`. Antes de publicar:
+
+- Confira os nomes reais pelo MCP do Payments (`payments_guide` lista as operações e rotas), ou peça a referência de `/charges`.
+- Confira também como a `psk_` vai no header. Usei `Authorization: Bearer`, que é como a doc descreve a chave de leitura.
+- Na primeira entrega real, a função registra o evento inteiro no log (`console.log`). Olhe ali em qual campo vem o id da cobrança.
+
+## Função 1: `sinal-criar`
+
+```js
+const VALOR_SINAL = 3000 // centavos = R$ 30,00. Fixo aqui, nunca vindo da página.
+const PAYMENTS = 'https://payments.worker.myinfrastructure.click'
+
+export default async (req, ctx) =&gt; {
+    if (req.method !== 'POST') return Response.json({ error: 'Use POST.' }, { status: 405 })
+
+    const reservaId = ctx.body?.reservaId
+    if (!reservaId) return Response.json({ error: 'Falta reservaId.' }, { status: 400 })
+
+    const api = ctx.env.RESERVAS_API_URL
+    const authReservas = { authorization: `Bearer ${ctx.env.RESERVAS_API_TOKEN}` }
+
+    // 1. A reserva existe e ainda está pendente?
+    const r = await fetch(`${api}/reservas/${encodeURIComponent(reservaId)}`, { headers: authReservas })
+    if (!r.ok) return Response.json({ error: 'Reserva não encontrada.' }, { status: 404 })
+    const reserva = await r.json()
+    if (reserva.status !== 'pendente') {
+        return Response.json({ error: 'Esta reserva não está aguardando pagamento.' }, { status: 409 })
+    }
+    // Já tem Pix gerado? Devolve o mesmo, para não abrir duas cobranças.
+    if (reserva.cobranca) return Response.json(reserva.cobranca)
+
+    // 2. Cria a cobrança Pix avulsa
+    const c = await fetch(`${PAYMENTS}/charges`, {
+        method: 'POST',
+        headers: {
+            authorization: `Bearer ${ctx.env.PAYMENTS_SECRET_KEY}`, // CONFIRA: header da psk_
+            'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+            // CONFIRA: nomes dos campos do corpo de /charges
+            method: 'pix',
+            amount: VALOR_SINAL,
+            currency: 'brl',
+            description: `Sinal da aula — reserva ${reservaId}`,
+            customerEmail: reserva.email,
+            // gatewayId: ctx.env.PAYMENTS_GATEWAY_ID, // só se o projeto tiver Stripe e Mercado Pago
+        }),
+    })
+    if (!c.ok) {
+        console.log('Falha ao criar cobrança', c.status, await c.text())
+        return Response.json({ error: 'Não foi possível gerar o Pix.' }, { status: 502 })
+    }
+    const cobranca = await c.json()
+
+    // CONFIRA: nomes dos campos da resposta
+    const pix = {
+        cobrancaId: cobranca.id,
+        copiaECola: cobranca.pix?.copyPaste,
+        qrCode: cobranca.pix?.qrCode,
+        expiraEm: cobranca.expiresAt,
+    }
+
+    // 3. Amarra a cobrança à reserva. É esse vínculo que o webhook usa.
+    await fetch(`${api}/reservas/${encodeURIComponent(reservaId)}`, {
+        method: 'PATCH',
+        headers: { ...authReservas, 'content-type': 'application/json' },
+        body: JSON.stringify({ cobrancaId: pix.cobrancaId, cobranca: pix }),
+    })
+
+    return Response.json(pix)
+}
+```
+
+## Função 2: `sinal-webhook`
+
+```js
+export default async (req, ctx) =&gt; {
+    const id = req.headers.get('x-ccm-id')
+    const ts = req.headers.get('x-ccm-timestamp')
+    const assinatura = req.headers.get('x-ccm-signature')
+    const corpo = await req.text() // corpo CRU: a assinatura é sobre os bytes exatos
+
+    if (!id || !ts || !assinatura) return new Response('sem assinatura', { status: 400 })
+
+    // Recusa evento a mais de 5 minutos do agora (ts em segundos, padrão Standard Webhooks)
+    const agora = Math.floor(Date.now() / 1000)
+    if (Math.abs(agora - Number(ts)) &gt; 300) return new Response('timestamp fora da janela', { status: 400 })
+
+    if (!(await assinaturaValida(ctx.env.PAYMENTS_WEBHOOK_SECRET, id, ts, corpo, assinatura))) {
+        return new Response('assinatura inválida', { status: 401 })
+    }
+
+    const evento = JSON.parse(corpo)
+    if (evento.type === 'payments.test') return new Response('ok')
+
+    console.log(id, corpo) // mantenha até confirmar os campos do evento de cobrança
+
+    const p = evento.data?.properties ?? {}
+    const cobrancaId = p.chargeId ?? p.id // CONFIRA: campo do id da cobrança em charge.*
+    if (!cobrancaId) return new Response('ok') // não é nosso, ou formato inesperado: não reenviar
+
+    const acao = {
+        'charge.paid': 'confirmar',
+        'charge.expired': 'liberar',
+        'charge.refunded': 'estornada',
+    }[evento.type]
+    if (!acao) return new Response('ok')
+
+    const r = await fetch(`${ctx.env.RESERVAS_API_URL}/reservas/por-cobranca/${encodeURIComponent(cobrancaId)}`, {
+        method: 'POST',
+        headers: {
+            authorization: `Bearer ${ctx.env.RESERVAS_API_TOKEN}`,
+            'content-type': 'application/json',
+        },
+        body: JSON.stringify({ acao, eventoId: id }),
+    })
+
+    // Erro no seu sistema → 500, e o Payments tenta de novo em 1 min, 5 min, 30 min, 2 h e 12 h
+    if (r.status &gt;= 500) return new Response('reservas indisponível', { status: 500 })
+    return new Response('ok')
+}
+
+async function assinaturaValida(segredo, id, ts, corpo, cabecalho) {
+    const bytes = Uint8Array.from(atob(segredo.replace(/^whsec_/, '')), (c) =&gt; c.charCodeAt(0))
+    const chave = await crypto.subtle.importKey('raw', bytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+    const mac = await crypto.subtle.sign('HMAC', chave, new TextEncoder().encode(`${id}.${ts}.${corpo}`))
+    const esperado = btoa(String.fromCharCode(...new Uint8Array(mac)))
+    return cabecalho.split(' ').some((parte) =&gt; {
+        const [versao, valor] = parte.split(',')
+        return versao === 'v1' &amp;&amp; iguais(valor ?? '', esperado)
+    })
+}
+
+function iguais(a, b) {
+    if (a.length !== b.length) return false
+    let d = 0
+    for (let i = 0; i &lt; a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i)
+    return d === 0
+}
+```
+
+Pontos sobre esta função:
+
+- **O pacote `@ciromaciel/contract` não pode ser usado aqui.** O Functions não tem `npm install`, por isso a verificação do HMAC foi escrita à mão.
+- **Teste o corpo cru antes de depender dele.** Como o Payments envia JSON, o Functions já entrega o corpo lido em `ctx.body`, e a doc não diz se `req.text()` continua disponível. Use **Enviar teste** no painel. Se o teste der `401`, é por isso. Nesse caso, mova o `sinal-webhook` para o seu backend, onde o corpo cru está garantido.
+- **Deduplicação.** A função não tem como lembrar os `x-ccm-id` que já viu. Quem garante que nada se repete é a rota `por-cobranca`, que precisa ser idempotente.
+- **Assinatura inválida trava a fila.** Responder `401` faz o Payments **reter** as entregas, sondando de hora em hora. Se o segredo da variável estiver errado, nenhuma reserva confirma até você corrigir.
+
+## Na página do agendamento
+
+```js
+const res = await fetch('https://functions.manager.myinfrastructure.click/fn/sinal-criar', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ reservaId }),
+})
+const pix = await res.json() // mostre pix.qrCode e o botão "copiar" com pix.copiaECola
+```
+
+Depois disso, a página consulta **o seu sistema** a cada poucos segundos (`GET /reservas/:id`) até o status virar `confirmada` ou `expirada`.
+
+**Limite de CORS.** O navegador só lê a resposta de `/fn/...` se a página estiver em `*.myinfrastructure.click` ou `*.myhoster.click`. Se o agendamento está num domínio próprio, a página precisa chamar o seu backend, e o backend chama a função.
+
+## O que fazer no painel
+
+### Payments
+
+1. **Projeto.** Use um existente ou crie um. Anote o `projectId` e a `secretKey` (`psk_…`).
+2. **Gateway com Pix.**
+   - **Stripe:** conecte a sua conta Stripe com Pix habilitado. Na cobrança avulsa ela tem prioridade.
+   - **Mercado Pago:** usado só se o projeto não tiver Stripe.
+3. **Webhook de entrada do gateway.** Copie a URL `/webhook/:gatewayId` e cadastre-a no provedor, ou use **Configurar automaticamente** (Stripe). Sem isso, o Payments não fica sabendo que o Pix foi pago.
+4. **Testar conexão.** Confira o ambiente: chave `sk_test_…` responde a tudo e não cobra de verdade. Teste primeiro em modo de teste e troque para produção antes de abrir para os alunos.
+5. **Plano Scale do Payments.** Os webhooks de saída exigem esse plano. Abaixo dele, criar o endpoint devolve `402 PLAN_LIMIT`.
+   - Sem o Scale, a alternativa seria consultar a situação da cobrança periodicamente. A doc não descreve essa rota, então ela também precisaria ser confirmada.
+6. **Projeto → Webhooks → novo endpoint:**
+   - URL: `https://functions.manager.myinfrastructure.click/fn/sinal-webhook`
+   - Eventos: `charge.paid`, `charge.expired` e `charge.refunded`
+   - **Copie o `whsec_…` na hora.** Ele aparece uma única vez.
+   - Clique em **Enviar teste**. A resposta esperada é `200`.
+
+### Functions
+
+1. **Publique as duas funções**, `sinal-criar` e `sinal-webhook`. Sem plano, a conta só pode ter 1 função publicada. Ou você assina o Starter (3 funções), ou junta as duas numa só, que decide o caminho pela presença do header `x-ccm-signature`.
+2. **Ligue a internet das duas.** No painel, ou por `PUT /functions/&lt;nome&gt;/network {"enabled":true}`. As duas precisam chamar o Payments e o seu sistema, e toda função nasce sem rede.
+3. **Variáveis de cada função** (marque as secretas como **secretas**):
+
+| Variável | Valor | Função |
+|---|---|---|
+| `PAYMENTS_SECRET_KEY` | `psk_…` (secreta) | `sinal-criar` |
+| `PAYMENTS_WEBHOOK_SECRET` | `whsec_…` (secreta) | `sinal-webhook` |
+| `RESERVAS_API_URL` | URL pública do seu agendamento | as duas |
+| `RESERVAS_API_TOKEN` | token que o seu sistema aceita (secreta) | as duas |
+
+O seu sistema precisa estar na **internet pública**. A função não alcança `localhost` nem rede privada.
+
+### No seu sistema de agendamento
+
+- Crie as três rotas da tabela do início, protegidas pelo `RESERVAS_API_TOKEN`.
+- Trate a reserva pendente como **vaga ocupada** até chegar `confirmar` ou `liberar`. Assim, dois alunos não pagam o mesmo horário.</div></body></html>

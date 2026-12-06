@@ -346,6 +346,30 @@ export const PUBLISHED = {
     'do-primeiro-visitante-ao-cliente': '2026-11-07',
     'forward-deployed-engineer': '2026-11-07',
     'forward-deployed-marketer': '2026-11-14',
+    'vibe-coding': {
+        menuLine: 'Criar app e sistema conversando com a IA, do primeiro pedido ao ar',
+        forWhom: 'Para quem cria com a IA e quer o sistema no ar com login, dados e cobrança',
+        // ASIN B0HTZXPYCJ, "À venda" on the KDP bookshelf on 06/12/2026.
+        amazon: 'https://www.amazon.com.br/dp/B0HTZXPYCJ',
+        // A build kit (TRAIL), like volume 10, plus the real conversations of the book.
+        kitParts: [
+            'O seu sistema preenchido uma vez, e os pedidos do livro saem prontos para ele',
+            'A trilha dos quinze passos, com o que conferir em cada um',
+            'As conversas reais com a IA que construíram o sistema do livro',
+            'As Dez conferências e a pasta de entrega, prontas para imprimir',
+        ],
+        // The book page from the Kindle autocomplete study of 05/12/2026 (learning/vibe-coding/KDP.md).
+        seo: {
+            book: {
+                title: 'Vibe Coding: como criar app e sistema conversando com a IA',
+                description: 'Livro e kit de vibe coding em português: pedir, conferir e desfazer com a IA, e levar um sistema do primeiro pedido ao ar com login, dados e cobrança por Pix, em conversas reais.',
+            },
+            kit: {
+                title: 'Kit online do Vibe Coding: os pedidos, a trilha e as conversas reais',
+                description: 'Os pedidos do livro Vibe Coding, grátis, preenchidos com o seu sistema; a trilha dos 15 passos do primeiro pedido ao ar; as conversas reais com a IA e as Dez conferências antes de abrir.',
+            },
+        },
+    },
 }
 
 export const amazonSearch = book => `https://www.amazon.com.br/s?k=${encodeURIComponent(`${book.title} ${book.author}`)}&i=digital-text`

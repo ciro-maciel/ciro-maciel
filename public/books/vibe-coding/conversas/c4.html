@@ -1,0 +1,419 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Capítulo 7: a tela da reserva · Vibe Coding</title><style>body{max-width:760px;margin:40px auto;padding:0 20px;font:15px/1.6 Montserrat,system-ui,sans-serif;color:#11181C;background:#fff}h1{font-size:26px;font-weight:800}h2{font-size:19px;font-weight:700;margin-top:48px;border-top:1px solid #DFE3E6;padding-top:24px}h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#687076}.t{white-space:pre-wrap;word-wrap:break-word}a{color:#11181C}</style></head><body><p><a href="/books/vibe-coding/kit">Voltar ao kit de Vibe Coding</a></p><h1>Capítulo 7: a tela da reserva</h1>
+<div class="t">Modelo: claude-opus-5-5. Onde: Claude API (Messages), sem instrução de sistema, effort medium. Data: 04/12/2026.</div>
+<h2>Turno 1, 04/12/2026, 17:51</h2>
+<h3>O pedido</h3>
+<div class="t">Este é o padrão visual do meu sistema de agendamento do Estúdio Alma Pilates. Siga exatamente:
+
+1. **Cores:** verde-escuro #1F3D2B (cabeçalho, dia escolhido, barra inferior, horários); verde médio #2E5A40 (vagas e bolinhas); verde-claro #DCE6DA (etiqueta de vagas); creme #F5EFE3 (fundo da página); creme escuro #EDE4D3 (etiqueta "Lotado"); branco-creme #FFFDF8 (cartões); texto #1F2A22; cinza #8A8F86 (textos secundários e itens indisponíveis); borda bege #E2D8C4.
+2. **Fontes:** títulos em Georgia, sem negrito (nome do estúdio 30px, título do dia 22px); o resto na fonte padrão do aparelho.
+3. **Tamanhos:** horário 20px em negrito; texto principal 15px; detalhes, avisos e legenda 13px; etiquetas de 11 a 12px, em maiúsculas e com letras espaçadas.
+4. **Cantos:** cartões arredondados em 14px, botões em 12px, etiquetas em formato de pílula e bolinhas totalmente redondas.
+5. **Espaços:** 20px nas laterais, conteúdo com no máximo 720px de largura e centralizado, 10px entre cartões, cartões com 14px de folga em cima e embaixo e 16px nos lados.
+6. **Bordas:** linha fina de 1,5px em bege; ao passar o mouse, fica verde médio.
+7. **Botão principal:** fundo creme, texto verde-escuro em negrito, sem borda, numa barra verde-escura fixa no rodapé que sobe quando há uma escolha.
+8. **Cartões clicáveis:** fundo branco-creme; quando escolhidos, ganham um contorno verde-escuro mais grosso; o dia escolhido fica todo verde-escuro com texto creme.
+9. **Indisponível:** sem fundo, tudo em cinza e sem poder ser clicado (aula lotada, encerrada, dia fechado).
+10. **Avisos:** dentro da barra verde, em creme e 13px, abaixo do botão; listas vazias aparecem numa caixa com borda bege tracejada e texto cinza centralizado.
+
+Faça a tela que aparece depois que o aluno escolhe a aula: mostra a aula escolhida (exemplo: sábado, 5 de dezembro, 9h), pede o nome e o WhatsApp, mostra a regra "quem cancela até 12 horas antes recebe o sinal de volta" antes do botão, e tem o botão "Pagar sinal de R$ 30". Ainda sem pagamento de verdade: o botão só mostra um aviso. Um arquivo HTML só, para celular.</div>
+<h3>A resposta</h3>
+<div class="t"># Tela de confirmação: Estúdio Alma Pilates
+
+Salve como `confirmar.html` e abra no navegador do celular.
+
+```html
+&lt;!DOCTYPE html&gt;
+&lt;html lang="pt-BR"&gt;
+&lt;head&gt;
+&lt;meta charset="UTF-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"&gt;
+&lt;meta name="theme-color" content="#1F3D2B"&gt;
+&lt;title&gt;Confirmar aula · Estúdio Alma Pilates&lt;/title&gt;
+&lt;style&gt;
+  :root {
+    --verde-escuro: #1F3D2B;
+    --verde-medio: #2E5A40;
+    --verde-claro: #DCE6DA;
+    --creme: #F5EFE3;
+    --creme-escuro: #EDE4D3;
+    --branco-creme: #FFFDF8;
+    --texto: #1F2A22;
+    --cinza: #8A8F86;
+    --borda: #E2D8C4;
+    --fonte-titulo: Georgia, "Times New Roman", serif;
+    --fonte-base: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    margin: 0;
+    background: var(--creme);
+    color: var(--texto);
+    font-family: var(--fonte-base);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .conteudo {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  /* ---------- Cabeçalho ---------- */
+  header {
+    background: var(--verde-escuro);
+    color: var(--creme);
+    padding: 16px 0 22px;
+  }
+
+  .voltar {
+    display: inline-block;
+    color: var(--creme);
+    font-size: 13px;
+    text-decoration: none;
+    padding: 6px 0;
+    opacity: .9;
+  }
+  .voltar:hover, .voltar:focus-visible { opacity: 1; text-decoration: underline; }
+
+  h1 {
+    font-family: var(--fonte-titulo);
+    font-weight: normal;
+    font-size: 30px;
+    line-height: 1.2;
+    margin: 6px 0 0;
+  }
+
+  /* ---------- Conteúdo ---------- */
+  main .conteudo {
+    padding-top: 24px;
+    /* espaço para a barra fixa do rodapé não cobrir o conteúdo */
+    padding-bottom: calc(150px + env(safe-area-inset-bottom));
+  }
+
+  h2 {
+    font-family: var(--fonte-titulo);
+    font-weight: normal;
+    font-size: 22px;
+    line-height: 1.25;
+    margin: 0 0 14px;
+  }
+
+  .secao { margin-top: 28px; }
+
+  .titulo-secao {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--cinza);
+    margin: 0 0 10px;
+  }
+
+  /* ---------- Cartões ---------- */
+  .cartao {
+    background: var(--branco-creme);
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .cartao + .cartao { margin-top: 10px; }
+
+  /* Cartão escolhido: contorno verde-escuro mais grosso
+     (folga compensada para o tamanho não mudar) */
+  .cartao.escolhido {
+    border: 3px solid var(--verde-escuro);
+    padding: 12.5px 14.5px;
+  }
+
+  .aula-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .horario {
+    font-size: 20px;
+    font-weight: bold;
+    color: var(--verde-escuro);
+  }
+
+  .etiqueta {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--verde-claro);
+    color: var(--verde-medio);
+    white-space: nowrap;
+  }
+
+  .aula-dia { margin: 4px 0 0; }
+
+  .detalhe {
+    font-size: 13px;
+    color: var(--cinza);
+    margin: 4px 0 0;
+  }
+
+  /* ---------- Formulário ---------- */
+  .campo + .campo { margin-top: 16px; }
+
+  .campo label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--texto);
+    margin-bottom: 6px;
+  }
+
+  .campo input {
+    width: 100%;
+    font-family: var(--fonte-base);
+    font-size: 15px;
+    color: var(--texto);
+    background: var(--branco-creme);
+    border: 1.5px solid var(--borda);
+    border-radius: 12px;
+    padding: 13px 16px;
+    outline: none;
+    transition: border-color .15s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .campo input::placeholder { color: var(--cinza); }
+
+  @media (hover: hover) {
+    .campo input:hover { border-color: var(--verde-medio); }
+  }
+  .campo input:focus { border-color: var(--verde-medio); }
+
+  .campo input[aria-invalid="true"] {
+    border: 3px solid var(--verde-escuro);
+    padding: 11.5px 14.5px;
+  }
+
+  /* ---------- Regra de cancelamento ---------- */
+  .regra {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .bolinha {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--verde-medio);
+    margin-top: 7px;
+  }
+
+  .regra p { margin: 0; }
+
+  /* ---------- Barra inferior fixa ---------- */
+  .barra {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--verde-escuro);
+    padding: 14px 0 calc(14px + env(safe-area-inset-bottom));
+    transform: translateY(100%);
+    transition: transform .3s ease;
+    z-index: 10;
+  }
+  .barra.visivel { transform: translateY(0); }
+
+  .botao-principal {
+    display: block;
+    width: 100%;
+    background: var(--creme);
+    color: var(--verde-escuro);
+    font-family: var(--fonte-base);
+    font-size: 15px;
+    font-weight: bold;
+    border: none;
+    border-radius: 12px;
+    padding: 15px 16px;
+    cursor: pointer;
+  }
+  .botao-principal:focus-visible {
+    outline: 2px solid var(--creme);
+    outline-offset: 3px;
+  }
+  .botao-principal:active { transform: scale(.99); }
+
+  .aviso {
+    color: var(--creme);
+    font-size: 13px;
+    margin: 10px 0 0;
+    text-align: center;
+  }
+  .aviso:empty { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .barra { transition: none; }
+  }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+
+&lt;header&gt;
+  &lt;div class="conteudo"&gt;
+    &lt;a class="voltar" href="#" onclick="history.back(); return false;"&gt;← Trocar horário&lt;/a&gt;
+    &lt;h1&gt;Estúdio Alma Pilates&lt;/h1&gt;
+  &lt;/div&gt;
+&lt;/header&gt;
+
+&lt;main&gt;
+  &lt;div class="conteudo"&gt;
+
+    &lt;!-- Aula escolhida --&gt;
+    &lt;h2&gt;Sábado, 5 de dezembro&lt;/h2&gt;
+
+    &lt;div class="cartao escolhido" aria-label="Aula escolhida"&gt;
+      &lt;div class="aula-topo"&gt;
+        &lt;span class="horario"&gt;9h&lt;/span&gt;
+        &lt;span class="etiqueta"&gt;Sua aula&lt;/span&gt;
+      &lt;/div&gt;
+      &lt;p class="aula-dia"&gt;Sábado, 5 de dezembro&lt;/p&gt;
+      &lt;p class="detalhe"&gt;Sinal de R$ 30 para garantir sua vaga.&lt;/p&gt;
+    &lt;/div&gt;
+
+    &lt;!-- Dados do aluno --&gt;
+    &lt;section class="secao" aria-labelledby="titulo-dados"&gt;
+      &lt;h3 class="titulo-secao" id="titulo-dados"&gt;Seus dados&lt;/h3&gt;
+
+      &lt;form id="formulario" novalidate&gt;
+        &lt;div class="campo"&gt;
+          &lt;label for="nome"&gt;Nome&lt;/label&gt;
+          &lt;input id="nome" name="nome" type="text"
+                 autocomplete="name" autocapitalize="words"
+                 placeholder="Seu nome completo" required&gt;
+        &lt;/div&gt;
+
+        &lt;div class="campo"&gt;
+          &lt;label for="whatsapp"&gt;WhatsApp&lt;/label&gt;
+          &lt;input id="whatsapp" name="whatsapp" type="tel"
+                 inputmode="numeric" autocomplete="tel-national"
+                 placeholder="(11) 98765-4321" maxlength="15" required
+                 aria-describedby="ajuda-whatsapp"&gt;
+          &lt;p class="detalhe" id="ajuda-whatsapp"&gt;Enviamos a confirmação da aula por aqui.&lt;/p&gt;
+        &lt;/div&gt;
+      &lt;/form&gt;
+    &lt;/section&gt;
+
+    &lt;!-- Regra de cancelamento --&gt;
+    &lt;section class="secao" aria-labelledby="titulo-regra"&gt;
+      &lt;h3 class="titulo-secao" id="titulo-regra"&gt;Cancelamento&lt;/h3&gt;
+
+      &lt;div class="cartao regra" id="regra"&gt;
+        &lt;span class="bolinha" aria-hidden="true"&gt;&lt;/span&gt;
+        &lt;div&gt;
+          &lt;p&gt;Quem cancela até 12 horas antes recebe o sinal de volta.&lt;/p&gt;
+          &lt;p class="detalhe"&gt;Para esta aula: até sexta, 4 de dezembro, às 21h.&lt;/p&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/section&gt;
+
+  &lt;/div&gt;
+&lt;/main&gt;
+
+&lt;!-- Barra inferior com o botão principal --&gt;
+&lt;div class="barra" id="barra"&gt;
+  &lt;div class="conteudo"&gt;
+    &lt;button type="submit" form="formulario" class="botao-principal"
+            aria-describedby="regra aviso"&gt;
+      Pagar sinal de R$ 30
+    &lt;/button&gt;
+    &lt;p class="aviso" id="aviso" role="status" aria-live="polite"&gt;&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+  const form = document.getElementById('formulario');
+  const nome = document.getElementById('nome');
+  const whatsapp = document.getElementById('whatsapp');
+  const aviso = document.getElementById('aviso');
+  const barra = document.getElementById('barra');
+
+  // A aula já foi escolhida: a barra sobe ao abrir a tela
+  requestAnimationFrame(() =&gt; {
+    requestAnimationFrame(() =&gt; barra.classList.add('visivel'));
+  });
+
+  // Máscara do WhatsApp: (11) 98765-4321
+  whatsapp.addEventListener('input', () =&gt; {
+    const d = whatsapp.value.replace(/\D/g, '').slice(0, 11);
+    let v = d;
+    if (d.length &gt; 2)  v = `(${d.slice(0, 2)}) ${d.slice(2)}`;
+    if (d.length &gt; 6)  v = `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`;
+    whatsapp.value = v;
+    whatsapp.removeAttribute('aria-invalid');
+  });
+
+  nome.addEventListener('input', () =&gt; nome.removeAttribute('aria-invalid'));
+
+  function mostrarAviso(texto) {
+    aviso.textContent = '';
+    // pequeno atraso para leitores de tela repetirem o aviso
+    setTimeout(() =&gt; { aviso.textContent = texto; }, 50);
+  }
+
+  form.addEventListener('submit', (e) =&gt; {
+    e.preventDefault();
+
+    const nomeOk = nome.value.trim().length &gt;= 2;
+    const digitos = whatsapp.value.replace(/\D/g, '');
+    const zapOk = digitos.length === 10 || digitos.length === 11;
+
+    nome.toggleAttribute('aria-invalid', !nomeOk);
+    whatsapp.toggleAttribute('aria-invalid', !zapOk);
+    if (!nomeOk) nome.setAttribute('aria-invalid', 'true');
+    if (!zapOk) whatsapp.setAttribute('aria-invalid', 'true');
+
+    if (!nomeOk) {
+      mostrarAviso('Preencha seu nome para continuar.');
+      nome.focus();
+      return;
+    }
+    if (!zapOk) {
+      mostrarAviso('Confira seu WhatsApp com DDD, por exemplo (11) 98765-4321.');
+      whatsapp.focus();
+      return;
+    }
+
+    // Ainda sem pagamento de verdade
+    mostrarAviso('Pagamento ainda não disponível. Nenhuma cobrança foi feita.');
+  });
+&lt;/script&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;
+```
+
+## Como a tela segue o padrão
+
+- **Aula escolhida:** o título do dia aparece em Georgia 22px. Logo abaixo vem um cartão com contorno verde-escuro grosso (estilo "escolhido"). Ele mostra o horário **9h** em 20px negrito e uma etiqueta em pílula "Sua aula" em verde-claro.
+- **Nome e WhatsApp:**
+  - Os campos têm fundo branco-creme, borda bege de 1,5px e cantos de 12px.
+  - A borda fica verde média ao passar o mouse ou tocar no campo.
+  - O WhatsApp é formatado automaticamente enquanto o aluno digita, e o teclado numérico abre no celular.
+- **Regra de cancelamento:** fica num cartão com bolinha verde média, logo antes da barra do botão. Também mostra o prazo calculado para essa aula (sexta, 21h).
+- **Barra inferior:**
+  - É verde-escura, fixa no rodapé, e sobe ao abrir a tela, já que a aula já foi escolhida.
+  - O botão creme "Pagar sinal de R$ 30" está dentro dela.
+  - Os avisos aparecem abaixo do botão, em creme e 13px. Se faltar o nome ou o WhatsApp estiver incompleto, o aviso pede a correção. Com tudo certo, informa que o pagamento ainda não está disponível.
+
+**Observação:** os campos usam 15px como no padrão. No iPhone, campos com menos de 16px fazem a tela dar zoom ao tocar. Se isso incomodar, basta trocar `font-size: 15px` por `16px` em `.campo input`.</div></body></html>

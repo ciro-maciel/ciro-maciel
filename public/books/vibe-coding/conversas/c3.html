@@ -1,0 +1,1082 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Capítulos 3 a 8: a agenda do estúdio · Vibe Coding</title><style>body{max-width:760px;margin:40px auto;padding:0 20px;font:15px/1.6 Montserrat,system-ui,sans-serif;color:#11181C;background:#fff}h1{font-size:26px;font-weight:800}h2{font-size:19px;font-weight:700;margin-top:48px;border-top:1px solid #DFE3E6;padding-top:24px}h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#687076}.t{white-space:pre-wrap;word-wrap:break-word}a{color:#11181C}</style></head><body><p><a href="/books/vibe-coding/kit">Voltar ao kit de Vibe Coding</a></p><h1>Capítulos 3 a 8: a agenda do estúdio</h1>
+<div class="t">Modelo: claude-opus-5-5. Onde: Claude API (Messages), sem instrução de sistema, effort medium. Data: 04/12/2026.</div>
+<h2>Turno 1, 04/12/2026, 17:35</h2>
+<h3>O pedido</h3>
+<div class="t">Este é o documento do sistema que eu quero:
+
+O QUE É: agendamento das aulas do meu estúdio de pilates.
+QUEM USA: meus alunos, no celular, e eu, no computador.
+O QUE O ALUNO FAZ: vê os horários da semana, escolhe um que tem vaga, diz o nome e o WhatsApp, paga R$ 30 de sinal por Pix e recebe a confirmação.
+O QUE EU FAÇO: vejo quem vem em cada aula, cancelo uma aula e devolvo o sinal.
+AS REGRAS: aula de 50 minutos; segunda a sexta das 7h às 20h, sábado das 8h às 12h; 3 alunos por aula; quem cancela até 12 horas antes recebe o sinal de volta.
+FICA DE FORA POR ENQUANTO: pacote mensal, aplicativo instalado, mais de um professor.
+PRONTO QUANDO: um aluno de teste reserva pelo celular e eu vejo a reserva.
+
+Antes de construir qualquer coisa, me faça as perguntas que faltam para você entender. Só as perguntas.</div>
+<h3>A resposta</h3>
+<div class="t">**Horários**
+
+1. As aulas começam sempre em hora cheia (7h, 8h, 9h…), com 10 minutos livres entre uma e outra?
+2. A última aula de segunda a sexta começa às 19h (termina 19h50) ou às 20h? E no sábado, a última começa às 11h?
+3. Há algum intervalo fixo sem aula, como almoço?
+4. Como você quer bloquear feriados, férias ou um horário específico em que não vai dar aula?
+5. O aluno pode reservar só a semana atual ou também as seguintes? Até quantos dias à frente?
+6. Até quanto tempo antes da aula o aluno ainda pode reservar? Pode reservar uma aula que começa daqui a 30 minutos?
+
+**Pagamento**
+
+7. O Pix deve ser confirmado automaticamente pelo sistema, o que exige um serviço de pagamento como Mercado Pago, Asaas ou PagBank, com taxa por transação? Ou o aluno recebe sua chave Pix e você confere manualmente?
+8. Você já tem conta em algum desses serviços? Tem CNPJ ou usaria CPF?
+9. Enquanto o aluno não paga, a vaga fica guardada para ele? Por quanto tempo antes de ser liberada?
+10. Qual o valor total da aula? O restante é pago no estúdio, e o sistema precisa mostrar ou registrar isso?
+11. A devolução do sinal deve ser automática pelo sistema, ou o sistema só avisa e você faz o Pix de volta?
+
+**Cancelamentos**
+
+12. O próprio aluno cancela pelo sistema, por um link na confirmação por exemplo, ou ele te avisa e você cancela?
+13. Se o aluno cancela com menos de 12 horas, o sinal fica com você e a vaga é liberada para outro?
+14. Quando você cancela uma aula inteira, os alunos devem ser avisados automaticamente? Por qual meio?
+15. Você precisa marcar quem faltou sem avisar?
+
+**Confirmação e comunicação**
+
+16. Por onde o aluno recebe a confirmação: só na tela, por WhatsApp automático ou por e-mail? O WhatsApp automático costuma ter custo e exige configuração com a Meta.
+17. Quer um lembrete antes da aula? Quanto tempo antes?
+
+**Alunos e acesso**
+
+18. O aluno reserva sem criar conta e senha, só com nome e WhatsApp?
+19. A mesma pessoa pode reservar várias aulas, inclusive mais de uma no mesmo dia?
+20. Você precisa adicionar manualmente alunos que marcam com você por telefone ou pessoalmente, ocupando vagas?
+21. Além de você, mais alguém precisa acessar a área de administração?
+22. Você quer ver um histórico ou lista de alunos, ou só as reservas por aula?
+
+**Aparência e estrutura**
+
+23. Qual o nome do estúdio? Tem logo e cores?
+24. Já tem um domínio (ex.: seustudio.com.br) ou site onde isso deveria ficar?
+25. Há um limite de custo mensal para hospedagem e serviços?
+
+**Teste de "pronto"**
+
+26. Para considerar pronto, o aluno de teste precisa fazer um Pix real de R$ 30, ou basta um pagamento simulado?</div>
+<h2>Turno 2, 04/12/2026, 17:36</h2>
+<h3>O pedido</h3>
+<div class="t">Respondo as que importam agora:
+1 e 2: sim, hora cheia; a última aula começa às 19h na semana e às 11h no sábado.
+5: só as próximas duas semanas.
+6: até 2 horas antes.
+9: a vaga fica guardada por 15 minutos enquanto ele paga.
+18: sem senha.
+23: Estúdio Alma Pilates, cores verde-escuro e creme.
+As de pagamento, aviso e domínio ficam para depois.
+
+Agora faça só a primeira tela: a agenda das próximas duas semanas, com as vagas de cada aula, num arquivo HTML só, que eu abro no navegador. Use dados de exemplo. Ainda sem pagamento, sem banco de dados e sem área do estúdio.</div>
+<h3>A resposta</h3>
+<div class="t">Aqui está a primeira tela. Salve o conteúdo abaixo como `agenda.html` e abra no navegador. Funciona no celular e no computador.
+
+```html
+&lt;!DOCTYPE html&gt;
+&lt;html lang="pt-BR"&gt;
+&lt;head&gt;
+&lt;meta charset="UTF-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;title&gt;Agenda · Estúdio Alma Pilates&lt;/title&gt;
+&lt;style&gt;
+  :root {
+    --verde: #1F3D2B;
+    --verde-2: #2E5A40;
+    --verde-suave: #DCE6DA;
+    --creme: #F5EFE3;
+    --creme-2: #EDE4D3;
+    --branco: #FFFDF8;
+    --texto: #1F2A22;
+    --cinza: #8A8F86;
+    --borda: #E2D8C4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--creme);
+    color: var(--texto);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.com-barra { padding-bottom: 110px; }
+
+  /* Cabeçalho */
+  header {
+    background: var(--verde);
+    color: var(--creme);
+    padding: 28px 20px 24px;
+  }
+  .topo { max-width: 720px; margin: 0 auto; }
+  .marca {
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    opacity: .75;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 30px;
+    margin-top: 4px;
+  }
+  .subtitulo { margin-top: 8px; font-size: 15px; opacity: .85; }
+
+  main { max-width: 720px; margin: 0 auto; padding: 20px 0 32px; }
+
+  /* Faixa de dias */
+  .rotulo {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--cinza);
+    padding: 0 20px 10px;
+  }
+  .dias {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 4px 20px 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  .dia {
+    flex: 0 0 auto;
+    width: 76px;
+    padding: 10px 4px 12px;
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    background: var(--branco);
+    color: var(--texto);
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    scroll-snap-align: start;
+    transition: border-color .15s, background .15s;
+  }
+  .dia:hover:not(:disabled) { border-color: var(--verde-2); }
+  .dia-semana { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--cinza); }
+  .dia-num { font-size: 24px; font-weight: 600; line-height: 1.1; }
+  .dia-mes { font-size: 12px; color: var(--cinza); }
+  .dia-resumo {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--verde-2);
+    background: var(--verde-suave);
+    padding: 2px 7px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .dia.sem-vagas .dia-resumo { background: var(--creme-2); color: var(--cinza); }
+  .dia:disabled { opacity: .45; cursor: default; }
+  .dia:disabled .dia-resumo { background: transparent; color: var(--cinza); }
+  .dia.ativo { background: var(--verde); border-color: var(--verde); color: var(--creme); }
+  .dia.ativo .dia-semana, .dia.ativo .dia-mes { color: var(--creme); opacity: .8; }
+  .dia.ativo .dia-resumo { background: var(--creme); color: var(--verde); }
+
+  /* Lista de aulas */
+  .painel { padding: 8px 20px 0; }
+  .titulo-dia {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 22px;
+    margin: 8px 0 4px;
+  }
+  .regra { font-size: 14px; color: var(--cinza); margin-bottom: 16px; }
+
+  .aulas { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .aula {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: var(--branco);
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .aula:hover:not(:disabled) { border-color: var(--verde-2); }
+  .aula.selecionada {
+    border-color: var(--verde);
+    box-shadow: 0 0 0 2px var(--verde) inset;
+  }
+  .aula:disabled { cursor: default; background: transparent; }
+  .aula:disabled .hora, .aula:disabled .detalhe { color: var(--cinza); }
+
+  .hora { font-size: 20px; font-weight: 600; min-width: 62px; color: var(--verde); }
+  .info { flex: 1; min-width: 0; }
+  .nome-aula { font-size: 15px; font-weight: 500; }
+  .detalhe { font-size: 13px; color: var(--cinza); margin-top: 2px; }
+
+  .vagas { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .bolinhas { display: flex; gap: 5px; }
+  .bolinha {
+    width: 11px; height: 11px; border-radius: 50%;
+    border: 1.5px solid var(--verde-2);
+  }
+  .bolinha.livre { background: var(--verde-2); }
+  .aula:disabled .bolinha { border-color: var(--cinza); }
+  .aula:disabled .bolinha.livre { background: var(--cinza); }
+  .texto-vagas { font-size: 13px; font-weight: 600; color: var(--verde-2); white-space: nowrap; }
+  .aula:disabled .texto-vagas { color: var(--cinza); font-weight: 500; }
+
+  .vazio {
+    text-align: center;
+    color: var(--cinza);
+    padding: 32px 16px;
+    border: 1.5px dashed var(--borda);
+    border-radius: 14px;
+  }
+
+  .legenda {
+    display: flex; gap: 18px; flex-wrap: wrap;
+    font-size: 13px; color: var(--cinza);
+    margin-top: 20px;
+  }
+  .legenda span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Barra inferior da seleção */
+  .barra {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--verde);
+    color: var(--creme);
+    padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+    transform: translateY(110%);
+    transition: transform .2s ease;
+    box-shadow: 0 -4px 20px rgba(0,0,0,.15);
+  }
+  .barra.visivel { transform: translateY(0); }
+  .barra-conteudo {
+    max-width: 720px; margin: 0 auto;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .barra-texto { flex: 1; min-width: 0; }
+  .barra-rotulo { font-size: 12px; opacity: .75; text-transform: uppercase; letter-spacing: 1px; }
+  .barra-aula { font-size: 16px; font-weight: 600; margin-top: 2px; }
+  .botao {
+    background: var(--creme);
+    color: var(--verde);
+    border: none;
+    border-radius: 12px;
+    padding: 13px 20px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .aviso {
+    max-width: 720px; margin: 10px auto 0;
+    font-size: 13px; opacity: .85;
+    display: none;
+  }
+  .aviso.visivel { display: block; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+
+&lt;header&gt;
+  &lt;div class="topo"&gt;
+    &lt;div class="marca"&gt;Estúdio&lt;/div&gt;
+    &lt;h1&gt;Alma Pilates&lt;/h1&gt;
+    &lt;p class="subtitulo"&gt;Escolha o dia e o horário da sua aula.&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/header&gt;
+
+&lt;main&gt;
+  &lt;div class="rotulo"&gt;Próximas duas semanas&lt;/div&gt;
+  &lt;div class="dias" id="dias" role="tablist" aria-label="Dias"&gt;&lt;/div&gt;
+
+  &lt;section class="painel"&gt;
+    &lt;h2 class="titulo-dia" id="titulo-dia"&gt;&lt;/h2&gt;
+    &lt;p class="regra"&gt;Aulas de 50 minutos · até 3 alunos · reservas até 2 horas antes.&lt;/p&gt;
+    &lt;ul class="aulas" id="aulas"&gt;&lt;/ul&gt;
+
+    &lt;div class="legenda"&gt;
+      &lt;span&gt;&lt;i class="bolinha livre"&gt;&lt;/i&gt; vaga livre&lt;/span&gt;
+      &lt;span&gt;&lt;i class="bolinha"&gt;&lt;/i&gt; vaga ocupada&lt;/span&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+&lt;/main&gt;
+
+&lt;div class="barra" id="barra" aria-live="polite"&gt;
+  &lt;div class="barra-conteudo"&gt;
+    &lt;div class="barra-texto"&gt;
+      &lt;div class="barra-rotulo"&gt;Aula escolhida&lt;/div&gt;
+      &lt;div class="barra-aula" id="barra-aula"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;button class="botao" id="continuar"&gt;Continuar&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;p class="aviso" id="aviso"&gt;A próxima etapa (nome, WhatsApp e Pix) ainda não foi construída.&lt;/p&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+  // ---------- Regras do estúdio ----------
+  const VAGAS_POR_AULA = 3;
+  const DURACAO_MIN = 50;
+  const ANTECEDENCIA_MIN_HORAS = 2;
+  const DIAS_EXIBIDOS = 14;
+
+  // Horário de início das aulas por dia da semana (0 = domingo)
+  function horariosDoDia(data) {
+    const diaSemana = data.getDay();
+    if (diaSemana === 0) return [];                          // domingo: fechado
+    if (diaSemana === 6) return [8, 9, 10, 11];              // sábado: 8h às 11h
+    return [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // seg–sex: 7h às 19h
+  }
+
+  // ---------- Dados de exemplo ----------
+  // Ocupação fixa por horário: o mesmo horário mostra sempre a mesma ocupação ao recarregar.
+  function ocupacaoExemplo(id) {
+    let h = 2166136261;
+    for (let i = 0; i &lt; id.length; i++) {
+      h ^= id.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    h ^= h &gt;&gt;&gt; 13;
+    const r = (h &gt;&gt;&gt; 0) % 10;
+    if (r &lt;= 2) return 0;  // 30% vazias
+    if (r &lt;= 5) return 1;  // 30% com 1 aluno
+    if (r &lt;= 7) return 2;  // 20% com 2 alunos
+    return 3;              // 20% lotadas
+  }
+
+  // ---------- Textos ----------
+  const DIAS_ABREV = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const DIAS_NOME = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const MESES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+  const doisDigitos = n =&gt; String(n).padStart(2, '0');
+  const chaveData = d =&gt; `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`;
+  const horaTexto = h =&gt; `${doisDigitos(h)}:00`;
+  const fimTexto = h =&gt; `${doisDigitos(h)}:${doisDigitos(DURACAO_MIN)}`;
+
+  // ---------- Montagem da agenda ----------
+  function gerarAgenda() {
+    const agora = new Date();
+    const dias = [];
+    for (let i = 0; i &lt; DIAS_EXIBIDOS; i++) {
+      const data = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + i);
+      const aulas = horariosDoDia(data).map(hora =&gt; {
+        const inicio = new Date(data.getFullYear(), data.getMonth(), data.getDate(), hora);
+        const id = `${chaveData(data)}-${hora}`;
+        const livres = VAGAS_POR_AULA - ocupacaoExemplo(id);
+        let status;
+        if (inicio - agora &lt; ANTECEDENCIA_MIN_HORAS * 3600000) status = 'encerrada';
+        else if (livres &lt;= 0) status = 'lotada';
+        else status = 'disponivel';
+        return { id, hora, livres, status };
+      });
+      dias.push({ id: chaveData(data), indice: i, data, aulas });
+    }
+    return dias;
+  }
+
+  const estado = { diaSelecionado: null, aulaSelecionada: null };
+
+  function vagasDoDia(dia) {
+    return dia.aulas
+      .filter(a =&gt; a.status === 'disponivel')
+      .reduce((soma, a) =&gt; soma + a.livres, 0);
+  }
+
+  // ---------- Desenho da tela ----------
+  function renderDias(dias) {
+    const el = document.getElementById('dias');
+    el.innerHTML = '';
+    dias.forEach(dia =&gt; {
+      const b = document.createElement('button');
+      b.className = 'dia';
+      b.setAttribute('role', 'tab');
+
+      const vagas = vagasDoDia(dia);
+      let resumo;
+      if (dia.aulas.length === 0) {
+        resumo = 'Fechado';
+        b.disabled = true;
+      } else if (vagas === 0) {
+        resumo = dia.aulas.every(a =&gt; a.status === 'encerrada') ? 'Encerrado' : 'Lotado';
+        b.classList.add('sem-vagas');
+      } else {
+        resumo = `${vagas} ${vagas === 1 ? 'vaga' : 'vagas'}`;
+      }
+
+      const ativo = dia.id === estado.diaSelecionado;
+      if (ativo) b.classList.add('ativo');
+      b.setAttribute('aria-selected', ativo);
+
+      const rotulo = dia.indice === 0 ? 'Hoje' : dia.indice === 1 ? 'Amanhã' : DIAS_ABREV[dia.data.getDay()];
+      b.innerHTML = `
+        &lt;span class="dia-semana"&gt;${rotulo}&lt;/span&gt;
+        &lt;span class="dia-num"&gt;${dia.data.getDate()}&lt;/span&gt;
+        &lt;span class="dia-mes"&gt;${MESES_ABREV[dia.data.getMonth()]}&lt;/span&gt;
+        &lt;span class="dia-resumo"&gt;${resumo}&lt;/span&gt;`;
+
+      b.addEventListener('click', () =&gt; {
+        estado.diaSelecionado = dia.id;
+        estado.aulaSelecionada = null;
+        render();
+      });
+      el.appendChild(b);
+    });
+  }
+
+  function renderAulas(dia) {
+    const d = dia.data;
+    const prefixo = dia.indice === 0 ? 'Hoje, ' : dia.indice === 1 ? 'Amanhã, ' : '';
+    document.getElementById('titulo-dia').textContent =
+      `${prefixo}${DIAS_NOME[d.getDay()]}, ${d.getDate()} de ${MESES_NOME[d.getMonth()]}`;
+
+    const lista = document.getElementById('aulas');
+    lista.innerHTML = '';
+
+    if (dia.aulas.length === 0) {
+      lista.innerHTML = '&lt;li class="vazio"&gt;Não há aulas neste dia.&lt;/li&gt;';
+      return;
+    }
+
+    dia.aulas.forEach(aula =&gt; {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.className = 'aula';
+      if (aula.id === estado.aulaSelecionada) b.classList.add('selecionada');
+
+      let textoVagas;
+      if (aula.status === 'encerrada') { textoVagas = 'Encerrada'; b.disabled = true; }
+      else if (aula.status === 'lotada') { textoVagas = 'Lotada'; b.disabled = true; }
+      else textoVagas = `${aula.livres} ${aula.livres === 1 ? 'vaga' : 'vagas'}`;
+
+      const bolinhas = Array.from({ length: VAGAS_POR_AULA }, (_, i) =&gt;
+        `&lt;i class="bolinha ${i &lt; aula.livres ? 'livre' : ''}"&gt;&lt;/i&gt;`).join('');
+
+      b.innerHTML = `
+        &lt;span class="hora"&gt;${horaTexto(aula.hora)}&lt;/span&gt;
+        &lt;span class="info"&gt;
+          &lt;span class="nome-aula"&gt;Pilates&lt;/span&gt;
+          &lt;span class="detalhe" style="display:block"&gt;${horaTexto(aula.hora)} às ${fimTexto(aula.hora)}&lt;/span&gt;
+        &lt;/span&gt;
+        &lt;span class="vagas"&gt;
+          &lt;span class="bolinhas"&gt;${bolinhas}&lt;/span&gt;
+          &lt;span class="texto-vagas"&gt;${textoVagas}&lt;/span&gt;
+        &lt;/span&gt;`;
+      b.setAttribute('aria-label', `${horaTexto(aula.hora)}, ${textoVagas}`);
+
+      b.addEventListener('click', () =&gt; {
+        estado.aulaSelecionada = aula.id;
+        document.getElementById('aviso').classList.remove('visivel');
+        render();
+      });
+
+      li.appendChild(b);
+      lista.appendChild(li);
+    });
+  }
+
+  function renderBarra(dia) {
+    const barra = document.getElementById('barra');
+    const aula = dia.aulas.find(a =&gt; a.id === estado.aulaSelecionada);
+    if (!aula) {
+      barra.classList.remove('visivel');
+      document.body.classList.remove('com-barra');
+      return;
+    }
+    const d = dia.data;
+    document.getElementById('barra-aula').textContent =
+      `${DIAS_ABREV[d.getDay()]}, ${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)} · ${horaTexto(aula.hora)} às ${fimTexto(aula.hora)}`;
+    barra.classList.add('visivel');
+    document.body.classList.add('com-barra');
+  }
+
+  function render() {
+    const dias = gerarAgenda();
+
+    // Dia inicial: o primeiro com vaga; se nenhum tiver, o primeiro com aulas
+    if (!dias.some(d =&gt; d.id === estado.diaSelecionado)) {
+      const primeiro = dias.find(d =&gt; vagasDoDia(d) &gt; 0) || dias.find(d =&gt; d.aulas.length &gt; 0);
+      estado.diaSelecionado = primeiro.id;
+    }
+    const dia = dias.find(d =&gt; d.id === estado.diaSelecionado);
+
+    // Se a aula escolhida deixou de estar disponível (passou o prazo), desfaz a escolha
+    const escolhida = dia.aulas.find(a =&gt; a.id === estado.aulaSelecionada);
+    if (!escolhida || escolhida.status !== 'disponivel') estado.aulaSelecionada = null;
+
+    renderDias(dias);
+    renderAulas(dia);
+    renderBarra(dia);
+  }
+
+  document.getElementById('continuar').addEventListener('click', () =&gt; {
+    document.getElementById('aviso').classList.add('visivel');
+  });
+
+  render();
+  document.querySelector('.dia.ativo')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+
+  // Atualiza a cada minuto para fechar aulas que entram no limite de 2 horas
+  setInterval(render, 60000);
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+```
+
+**Como a tela funciona**
+
+- No topo aparecem os 14 dias a partir de hoje, cada um com o total de vagas livres. Os domingos aparecem como "Fechado".
+- Ao tocar num dia, aparecem as aulas: de 7h a 19h na semana e de 8h a 11h no sábado. Cada aula mostra três bolinhas, uma por vaga.
+- As aulas lotadas, e as que começam em menos de 2 horas, aparecem apagadas e não podem ser escolhidas.
+- Ao tocar numa aula com vaga, sobe uma barra com a aula escolhida e o botão "Continuar". Por enquanto, o botão só avisa que a próxima etapa ainda não existe.
+
+**Decisões que tomei e que você pode mudar**
+
+- "Próximas duas semanas" virou 14 dias corridos a partir de hoje, e não "esta semana mais a próxima".
+- As ocupações de exemplo são inventadas, mas fixas: o mesmo horário mostra sempre a mesma ocupação quando você recarrega a página.
+- A hora usada é a do aparelho de quem abre a página.</div>
+<h2>Turno 3, 04/12/2026, 17:37</h2>
+<h3>O pedido</h3>
+<div class="t">Abri no navegador. Uma coisa só: na aula das 10h de sábado, que está lotada, aparecem três bolinhas vazias. Quem olha acha que ela está livre. A bolinha cheia tem que ser a vaga ocupada, e a vazia, a livre. Mude só isso e me mande o arquivo inteiro de novo.</div>
+<h3>A resposta</h3>
+<div class="t">Mudei só as bolinhas: agora a **cheia é a vaga ocupada** e a **vazia é a livre**. As ocupadas aparecem primeiro, da esquerda para a direita. A aula lotada mostra três bolinhas cheias, e a legenda foi trocada para combinar.
+
+```html
+&lt;!DOCTYPE html&gt;
+&lt;html lang="pt-BR"&gt;
+&lt;head&gt;
+&lt;meta charset="UTF-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;title&gt;Agenda · Estúdio Alma Pilates&lt;/title&gt;
+&lt;style&gt;
+  :root {
+    --verde: #1F3D2B;
+    --verde-2: #2E5A40;
+    --verde-suave: #DCE6DA;
+    --creme: #F5EFE3;
+    --creme-2: #EDE4D3;
+    --branco: #FFFDF8;
+    --texto: #1F2A22;
+    --cinza: #8A8F86;
+    --borda: #E2D8C4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--creme);
+    color: var(--texto);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.com-barra { padding-bottom: 110px; }
+
+  /* Cabeçalho */
+  header {
+    background: var(--verde);
+    color: var(--creme);
+    padding: 28px 20px 24px;
+  }
+  .topo { max-width: 720px; margin: 0 auto; }
+  .marca {
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    opacity: .75;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 30px;
+    margin-top: 4px;
+  }
+  .subtitulo { margin-top: 8px; font-size: 15px; opacity: .85; }
+
+  main { max-width: 720px; margin: 0 auto; padding: 20px 0 32px; }
+
+  /* Faixa de dias */
+  .rotulo {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--cinza);
+    padding: 0 20px 10px;
+  }
+  .dias {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 4px 20px 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  .dia {
+    flex: 0 0 auto;
+    width: 76px;
+    padding: 10px 4px 12px;
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    background: var(--branco);
+    color: var(--texto);
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    scroll-snap-align: start;
+    transition: border-color .15s, background .15s;
+  }
+  .dia:hover:not(:disabled) { border-color: var(--verde-2); }
+  .dia-semana { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--cinza); }
+  .dia-num { font-size: 24px; font-weight: 600; line-height: 1.1; }
+  .dia-mes { font-size: 12px; color: var(--cinza); }
+  .dia-resumo {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--verde-2);
+    background: var(--verde-suave);
+    padding: 2px 7px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .dia.sem-vagas .dia-resumo { background: var(--creme-2); color: var(--cinza); }
+  .dia:disabled { opacity: .45; cursor: default; }
+  .dia:disabled .dia-resumo { background: transparent; color: var(--cinza); }
+  .dia.ativo { background: var(--verde); border-color: var(--verde); color: var(--creme); }
+  .dia.ativo .dia-semana, .dia.ativo .dia-mes { color: var(--creme); opacity: .8; }
+  .dia.ativo .dia-resumo { background: var(--creme); color: var(--verde); }
+
+  /* Lista de aulas */
+  .painel { padding: 8px 20px 0; }
+  .titulo-dia {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: normal;
+    font-size: 22px;
+    margin: 8px 0 4px;
+  }
+  .regra { font-size: 14px; color: var(--cinza); margin-bottom: 16px; }
+
+  .aulas { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .aula {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: var(--branco);
+    border: 1.5px solid var(--borda);
+    border-radius: 14px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .aula:hover:not(:disabled) { border-color: var(--verde-2); }
+  .aula.selecionada {
+    border-color: var(--verde);
+    box-shadow: 0 0 0 2px var(--verde) inset;
+  }
+  .aula:disabled { cursor: default; background: transparent; }
+  .aula:disabled .hora, .aula:disabled .detalhe { color: var(--cinza); }
+
+  .hora { font-size: 20px; font-weight: 600; min-width: 62px; color: var(--verde); }
+  .info { flex: 1; min-width: 0; }
+  .nome-aula { font-size: 15px; font-weight: 500; }
+  .detalhe { font-size: 13px; color: var(--cinza); margin-top: 2px; }
+
+  .vagas { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .bolinhas { display: flex; gap: 5px; }
+  .bolinha {
+    width: 11px; height: 11px; border-radius: 50%;
+    border: 1.5px solid var(--verde-2);
+  }
+  .bolinha.ocupada { background: var(--verde-2); }
+  .aula:disabled .bolinha { border-color: var(--cinza); }
+  .aula:disabled .bolinha.ocupada { background: var(--cinza); }
+  .texto-vagas { font-size: 13px; font-weight: 600; color: var(--verde-2); white-space: nowrap; }
+  .aula:disabled .texto-vagas { color: var(--cinza); font-weight: 500; }
+
+  .vazio {
+    text-align: center;
+    color: var(--cinza);
+    padding: 32px 16px;
+    border: 1.5px dashed var(--borda);
+    border-radius: 14px;
+  }
+
+  .legenda {
+    display: flex; gap: 18px; flex-wrap: wrap;
+    font-size: 13px; color: var(--cinza);
+    margin-top: 20px;
+  }
+  .legenda span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Barra inferior da seleção */
+  .barra {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--verde);
+    color: var(--creme);
+    padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+    transform: translateY(110%);
+    transition: transform .2s ease;
+    box-shadow: 0 -4px 20px rgba(0,0,0,.15);
+  }
+  .barra.visivel { transform: translateY(0); }
+  .barra-conteudo {
+    max-width: 720px; margin: 0 auto;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .barra-texto { flex: 1; min-width: 0; }
+  .barra-rotulo { font-size: 12px; opacity: .75; text-transform: uppercase; letter-spacing: 1px; }
+  .barra-aula { font-size: 16px; font-weight: 600; margin-top: 2px; }
+  .botao {
+    background: var(--creme);
+    color: var(--verde);
+    border: none;
+    border-radius: 12px;
+    padding: 13px 20px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .aviso {
+    max-width: 720px; margin: 10px auto 0;
+    font-size: 13px; opacity: .85;
+    display: none;
+  }
+  .aviso.visivel { display: block; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+
+&lt;header&gt;
+  &lt;div class="topo"&gt;
+    &lt;div class="marca"&gt;Estúdio&lt;/div&gt;
+    &lt;h1&gt;Alma Pilates&lt;/h1&gt;
+    &lt;p class="subtitulo"&gt;Escolha o dia e o horário da sua aula.&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/header&gt;
+
+&lt;main&gt;
+  &lt;div class="rotulo"&gt;Próximas duas semanas&lt;/div&gt;
+  &lt;div class="dias" id="dias" role="tablist" aria-label="Dias"&gt;&lt;/div&gt;
+
+  &lt;section class="painel"&gt;
+    &lt;h2 class="titulo-dia" id="titulo-dia"&gt;&lt;/h2&gt;
+    &lt;p class="regra"&gt;Aulas de 50 minutos · até 3 alunos · reservas até 2 horas antes.&lt;/p&gt;
+    &lt;ul class="aulas" id="aulas"&gt;&lt;/ul&gt;
+
+    &lt;div class="legenda"&gt;
+      &lt;span&gt;&lt;i class="bolinha"&gt;&lt;/i&gt; vaga livre&lt;/span&gt;
+      &lt;span&gt;&lt;i class="bolinha ocupada"&gt;&lt;/i&gt; vaga ocupada&lt;/span&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+&lt;/main&gt;
+
+&lt;div class="barra" id="barra" aria-live="polite"&gt;
+  &lt;div class="barra-conteudo"&gt;
+    &lt;div class="barra-texto"&gt;
+      &lt;div class="barra-rotulo"&gt;Aula escolhida&lt;/div&gt;
+      &lt;div class="barra-aula" id="barra-aula"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;button class="botao" id="continuar"&gt;Continuar&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;p class="aviso" id="aviso"&gt;A próxima etapa (nome, WhatsApp e Pix) ainda não foi construída.&lt;/p&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+  // ---------- Regras do estúdio ----------
+  const VAGAS_POR_AULA = 3;
+  const DURACAO_MIN = 50;
+  const ANTECEDENCIA_MIN_HORAS = 2;
+  const DIAS_EXIBIDOS = 14;
+
+  // Horário de início das aulas por dia da semana (0 = domingo)
+  function horariosDoDia(data) {
+    const diaSemana = data.getDay();
+    if (diaSemana === 0) return [];                          // domingo: fechado
+    if (diaSemana === 6) return [8, 9, 10, 11];              // sábado: 8h às 11h
+    return [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]; // seg–sex: 7h às 19h
+  }
+
+  // ---------- Dados de exemplo ----------
+  // Ocupação fixa por horário: o mesmo horário mostra sempre a mesma ocupação ao recarregar.
+  function ocupacaoExemplo(id) {
+    let h = 2166136261;
+    for (let i = 0; i &lt; id.length; i++) {
+      h ^= id.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    h ^= h &gt;&gt;&gt; 13;
+    const r = (h &gt;&gt;&gt; 0) % 10;
+    if (r &lt;= 2) return 0;  // 30% vazias
+    if (r &lt;= 5) return 1;  // 30% com 1 aluno
+    if (r &lt;= 7) return 2;  // 20% com 2 alunos
+    return 3;              // 20% lotadas
+  }
+
+  // ---------- Textos ----------
+  const DIAS_ABREV = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const DIAS_NOME = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const MESES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+  const doisDigitos = n =&gt; String(n).padStart(2, '0');
+  const chaveData = d =&gt; `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`;
+  const horaTexto = h =&gt; `${doisDigitos(h)}:00`;
+  const fimTexto = h =&gt; `${doisDigitos(h)}:${doisDigitos(DURACAO_MIN)}`;
+
+  // ---------- Montagem da agenda ----------
+  function gerarAgenda() {
+    const agora = new Date();
+    const dias = [];
+    for (let i = 0; i &lt; DIAS_EXIBIDOS; i++) {
+      const data = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + i);
+      const aulas = horariosDoDia(data).map(hora =&gt; {
+        const inicio = new Date(data.getFullYear(), data.getMonth(), data.getDate(), hora);
+        const id = `${chaveData(data)}-${hora}`;
+        const livres = VAGAS_POR_AULA - ocupacaoExemplo(id);
+        let status;
+        if (inicio - agora &lt; ANTECEDENCIA_MIN_HORAS * 3600000) status = 'encerrada';
+        else if (livres &lt;= 0) status = 'lotada';
+        else status = 'disponivel';
+        return { id, hora, livres, status };
+      });
+      dias.push({ id: chaveData(data), indice: i, data, aulas });
+    }
+    return dias;
+  }
+
+  const estado = { diaSelecionado: null, aulaSelecionada: null };
+
+  function vagasDoDia(dia) {
+    return dia.aulas
+      .filter(a =&gt; a.status === 'disponivel')
+      .reduce((soma, a) =&gt; soma + a.livres, 0);
+  }
+
+  // ---------- Desenho da tela ----------
+  function renderDias(dias) {
+    const el = document.getElementById('dias');
+    el.innerHTML = '';
+    dias.forEach(dia =&gt; {
+      const b = document.createElement('button');
+      b.className = 'dia';
+      b.setAttribute('role', 'tab');
+
+      const vagas = vagasDoDia(dia);
+      let resumo;
+      if (dia.aulas.length === 0) {
+        resumo = 'Fechado';
+        b.disabled = true;
+      } else if (vagas === 0) {
+        resumo = dia.aulas.every(a =&gt; a.status === 'encerrada') ? 'Encerrado' : 'Lotado';
+        b.classList.add('sem-vagas');
+      } else {
+        resumo = `${vagas} ${vagas === 1 ? 'vaga' : 'vagas'}`;
+      }
+
+      const ativo = dia.id === estado.diaSelecionado;
+      if (ativo) b.classList.add('ativo');
+      b.setAttribute('aria-selected', ativo);
+
+      const rotulo = dia.indice === 0 ? 'Hoje' : dia.indice === 1 ? 'Amanhã' : DIAS_ABREV[dia.data.getDay()];
+      b.innerHTML = `
+        &lt;span class="dia-semana"&gt;${rotulo}&lt;/span&gt;
+        &lt;span class="dia-num"&gt;${dia.data.getDate()}&lt;/span&gt;
+        &lt;span class="dia-mes"&gt;${MESES_ABREV[dia.data.getMonth()]}&lt;/span&gt;
+        &lt;span class="dia-resumo"&gt;${resumo}&lt;/span&gt;`;
+
+      b.addEventListener('click', () =&gt; {
+        estado.diaSelecionado = dia.id;
+        estado.aulaSelecionada = null;
+        render();
+      });
+      el.appendChild(b);
+    });
+  }
+
+  function renderAulas(dia) {
+    const d = dia.data;
+    const prefixo = dia.indice === 0 ? 'Hoje, ' : dia.indice === 1 ? 'Amanhã, ' : '';
+    document.getElementById('titulo-dia').textContent =
+      `${prefixo}${DIAS_NOME[d.getDay()]}, ${d.getDate()} de ${MESES_NOME[d.getMonth()]}`;
+
+    const lista = document.getElementById('aulas');
+    lista.innerHTML = '';
+
+    if (dia.aulas.length === 0) {
+      lista.innerHTML = '&lt;li class="vazio"&gt;Não há aulas neste dia.&lt;/li&gt;';
+      return;
+    }
+
+    dia.aulas.forEach(aula =&gt; {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.className = 'aula';
+      if (aula.id === estado.aulaSelecionada) b.classList.add('selecionada');
+
+      let textoVagas;
+      if (aula.status === 'encerrada') { textoVagas = 'Encerrada'; b.disabled = true; }
+      else if (aula.status === 'lotada') { textoVagas = 'Lotada'; b.disabled = true; }
+      else textoVagas = `${aula.livres} ${aula.livres === 1 ? 'vaga' : 'vagas'}`;
+
+      // Bolinha cheia = vaga ocupada; bolinha vazia = vaga livre
+      const ocupadas = VAGAS_POR_AULA - aula.livres;
+      const bolinhas = Array.from({ length: VAGAS_POR_AULA }, (_, i) =&gt;
+        `&lt;i class="bolinha ${i &lt; ocupadas ? 'ocupada' : ''}"&gt;&lt;/i&gt;`).join('');
+
+      b.innerHTML = `
+        &lt;span class="hora"&gt;${horaTexto(aula.hora)}&lt;/span&gt;
+        &lt;span class="info"&gt;
+          &lt;span class="nome-aula"&gt;Pilates&lt;/span&gt;
+          &lt;span class="detalhe" style="display:block"&gt;${horaTexto(aula.hora)} às ${fimTexto(aula.hora)}&lt;/span&gt;
+        &lt;/span&gt;
+        &lt;span class="vagas"&gt;
+          &lt;span class="bolinhas"&gt;${bolinhas}&lt;/span&gt;
+          &lt;span class="texto-vagas"&gt;${textoVagas}&lt;/span&gt;
+        &lt;/span&gt;`;
+      b.setAttribute('aria-label', `${horaTexto(aula.hora)}, ${textoVagas}`);
+
+      b.addEventListener('click', () =&gt; {
+        estado.aulaSelecionada = aula.id;
+        document.getElementById('aviso').classList.remove('visivel');
+        render();
+      });
+
+      li.appendChild(b);
+      lista.appendChild(li);
+    });
+  }
+
+  function renderBarra(dia) {
+    const barra = document.getElementById('barra');
+    const aula = dia.aulas.find(a =&gt; a.id === estado.aulaSelecionada);
+    if (!aula) {
+      barra.classList.remove('visivel');
+      document.body.classList.remove('com-barra');
+      return;
+    }
+    const d = dia.data;
+    document.getElementById('barra-aula').textContent =
+      `${DIAS_ABREV[d.getDay()]}, ${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)} · ${horaTexto(aula.hora)} às ${fimTexto(aula.hora)}`;
+    barra.classList.add('visivel');
+    document.body.classList.add('com-barra');
+  }
+
+  function render() {
+    const dias = gerarAgenda();
+
+    // Dia inicial: o primeiro com vaga; se nenhum tiver, o primeiro com aulas
+    if (!dias.some(d =&gt; d.id === estado.diaSelecionado)) {
+      const primeiro = dias.find(d =&gt; vagasDoDia(d) &gt; 0) || dias.find(d =&gt; d.aulas.length &gt; 0);
+      estado.diaSelecionado = primeiro.id;
+    }
+    const dia = dias.find(d =&gt; d.id === estado.diaSelecionado);
+
+    // Se a aula escolhida deixou de estar disponível (passou o prazo), desfaz a escolha
+    const escolhida = dia.aulas.find(a =&gt; a.id === estado.aulaSelecionada);
+    if (!escolhida || escolhida.status !== 'disponivel') estado.aulaSelecionada = null;
+
+    renderDias(dias);
+    renderAulas(dia);
+    renderBarra(dia);
+  }
+
+  document.getElementById('continuar').addEventListener('click', () =&gt; {
+    document.getElementById('aviso').classList.add('visivel');
+  });
+
+  render();
+  document.querySelector('.dia.ativo')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+
+  // Atualiza a cada minuto para fechar aulas que entram no limite de 2 horas
+  setInterval(render, 60000);
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+```</div>
+<h2>Turno 4, 04/12/2026, 17:38</h2>
+<h3>O pedido</h3>
+<div class="t">Você testou essa mudança antes de me mandar? O que exatamente você conferiu, e o que eu preciso conferir sozinha?</div>
+<h3>A resposta</h3>
+<div class="t">Não testei. Não consigo abrir o arquivo num navegador. O que fiz foi reler o código e conferir a lógica no papel. Isso pega erros de raciocínio, mas não garante como a tela fica de fato.
+
+**O que conferi lendo o código**
+
+- **A regra das bolinhas.** O número de bolinhas cheias é 3 menos as vagas livres. Fiz a conta para os quatro casos:
+  - Aula lotada (0 livres): 3 cheias.
+  - 1 vaga livre: 2 cheias e 1 vazia.
+  - 2 vagas livres: 1 cheia e 2 vazias.
+  - Aula vazia (3 livres): 3 vazias.
+- **O estilo.** A cor de preenchimento agora vale para a bolinha "ocupada", e não para a "livre". Isso vale também para a versão cinza das aulas lotadas e encerradas.
+- **A legenda.** Ela usa as mesmas regras, então a bolinha vazia aparece como "vaga livre" e a cheia como "vaga ocupada".
+- **O resto do arquivo.** Comparei com a versão anterior. Só mudaram as bolinhas, a legenda e um comentário. Horários, contagem de vagas e barra inferior estão iguais.
+
+**O que você precisa conferir**
+
+1. **A aula das 10h de sábado** deve mostrar três bolinhas cheias, cinzas, com a palavra "Lotada". Os dados de exemplo dependem da data, então confira o mesmo sábado que você viu antes.
+2. **Uma aula com 1 ou 2 vagas** deve ter cheias à esquerda e vazias à direita, e o número escrito deve bater com as bolinhas vazias.
+3. **A legenda** no fim da lista deve combinar com o que você vê nas aulas.
+4. **No celular de verdade.** Esta é a conferência mais importante, porque eu não consigo prever o resultado. Nas aulas lotadas e encerradas, a bolinha cheia e a vazia são ambas cinzas. Veja se dá para distinguir uma da outra numa tela pequena e com o brilho baixo. Se ficar difícil, eu reforço o contraste.
+5. **Num segundo navegador**, se puder: por exemplo, Chrome e Safari, ou o celular e o computador. Assim você confirma que a aparência é a mesma nos dois.
+
+Se algum desses pontos sair diferente do esperado, me diga qual aula e o que apareceu, e eu corrijo.</div>
+<h2>Turno 5, 04/12/2026, 17:38</h2>
+<h3>O pedido</h3>
+<div class="t">Conferi, está certo. Agora quero transformar isso num sistema que meus alunos usam de verdade, com a reserva guardada, o Pix do sinal e a minha área. Me dê a lista do que falta e que não aparece nesta tela, em ordem do que pode dar mais problema se eu esquecer. Uma linha por item, sem código.</div>
+<h3>A resposta</h3>
+<div class="t">1. **Proteção contra vaga dupla:** dois alunos pagando ao mesmo tempo pela última vaga não podem virar quatro numa aula de três.
+2. **Confirmação do Pix:** o sistema precisa saber com certeza que o dinheiro entrou antes de confirmar a reserva, sem depender de print do aluno.
+3. **Pix pago depois dos 15 minutos:** quando o aluno paga após a vaga ter sido liberada, é preciso decidir se a reserva é confirmada ou o valor devolvido.
+4. **Regras checadas no servidor:** limite de 3 vagas, prazo de 2 horas e janela de 14 dias precisam ser conferidos no servidor, e não só na tela, que qualquer pessoa pode burlar.
+5. **Banco de dados e servidor:** hoje nada é guardado e cada aparelho vê dados inventados, então as reservas precisam ficar num lugar central que todos consultam.
+6. **Devolução do sinal:** é preciso definir como o dinheiro volta (automático ou feito por você) e registrar o que já foi devolvido, para não devolver duas vezes nem esquecer.
+7. **Regra das 12 horas aplicada pelo sistema:** o sistema calcula quem tem direito à devolução, sem depender de você conferir a hora de cada cancelamento.
+8. **Login da sua área:** ela mostra nomes e WhatsApp de todos os alunos, então precisa de senha e não pode ficar num endereço aberto.
+9. **Proteção de dados (LGPD):** aviso de privacidade, para que você usa o WhatsApp, por quanto tempo guarda os dados e como o aluno pede para apagar.
+10. **Cancelamento pelo próprio aluno sem senha:** um link exclusivo na confirmação, que só ele tenha, para ninguém cancelar a reserva de outra pessoa.
+11. **Política de cancelamento visível antes do pagamento:** o aluno deve ver a regra das 12 horas antes de pagar, para evitar discussão depois.
+12. **Fuso horário do estúdio:** a agenda deve usar sempre o horário de Brasília, e não a hora do aparelho do aluno.
+13. **Abuso das vagas guardadas:** alguém pode travar vagas repetidamente sem pagar, então é preciso limitar quantas reservas pendentes um mesmo WhatsApp pode ter.
+14. **Aviso aos alunos quando você cancela uma aula:** sem isso, alguém aparece no estúdio para uma aula que não existe.
+15. **Comprovante para o aluno:** se ele fechar a tela, precisa ter onde rever a reserva (WhatsApp, e-mail ou link).
+16. **Bloqueio de feriados, férias e horários avulsos:** sem isso, os alunos reservam dias em que você não estará.
+17. **Reservas feitas por você:** os alunos que marcam por telefone precisam ocupar vaga no sistema, senão a aula lota acima de 3.
+18. **Backup:** cópia automática das reservas e pagamentos, para não perder tudo se o servidor tiver problema.
+19. **Aviso de falhas:** você precisa saber se o sistema caiu ou se um pagamento não foi registrado, antes que um aluno reclame.
+20. **Ambiente de teste do pagamento:** testar com Pix simulado antes de ligar o Pix real, e decidir como fica o teste de "pronto".
+21. **Hospedagem, domínio e HTTPS:** onde o sistema fica no ar e um endereço seguro, exigido pelos serviços de pagamento.
+22. **Validação do nome e WhatsApp:** formato do número conferido, para você conseguir contatar o aluno de verdade.
+23. **Telas de pagamento expirado, recusado e erro:** o aluno precisa entender o que aconteceu e o que fazer em seguida.
+24. **Questões fiscais e taxas:** CPF ou CNPJ na conta de pagamento, taxa por Pix recebido e eventual emissão de nota.
+25. **Custo mensal:** a soma de hospedagem, serviço de pagamento e, se houver, WhatsApp automático.
+26. **Registro de faltas e lembrete antes da aula:** útil, mas pode esperar.
+
+Os itens 2, 3, 6, 14 e 15 dependem das respostas que ficaram para depois: as de pagamento e as de aviso.</div>
+<h2>Turno 6, 04/12/2026, 17:50</h2>
+<h3>O pedido</h3>
+<div class="t">Antes da próxima tela, escreva o padrão visual desta agenda em no máximo 10 linhas, em português simples, para eu guardar e colar nos próximos pedidos: cores com o código, fontes, tamanhos, cantos, espaços, como ficam os botões e os avisos. Só o padrão, sem código.</div>
+<h3>A resposta</h3>
+<div class="t">1. **Cores:** verde-escuro #1F3D2B (cabeçalho, dia escolhido, barra inferior, horários); verde médio #2E5A40 (vagas e bolinhas); verde-claro #DCE6DA (etiqueta de vagas); creme #F5EFE3 (fundo da página); creme escuro #EDE4D3 (etiqueta "Lotado"); branco-creme #FFFDF8 (cartões); texto #1F2A22; cinza #8A8F86 (textos secundários e itens indisponíveis); borda bege #E2D8C4.
+2. **Fontes:** títulos em Georgia, sem negrito (nome do estúdio 30px, título do dia 22px); o resto na fonte padrão do aparelho.
+3. **Tamanhos:** horário 20px em negrito; texto principal 15px; detalhes, avisos e legenda 13px; etiquetas de 11 a 12px, em maiúsculas e com letras espaçadas.
+4. **Cantos:** cartões arredondados em 14px, botões em 12px, etiquetas em formato de pílula e bolinhas totalmente redondas.
+5. **Espaços:** 20px nas laterais, conteúdo com no máximo 720px de largura e centralizado, 10px entre cartões, cartões com 14px de folga em cima e embaixo e 16px nos lados.
+6. **Bordas:** linha fina de 1,5px em bege; ao passar o mouse, fica verde médio.
+7. **Botão principal:** fundo creme, texto verde-escuro em negrito, sem borda, numa barra verde-escura fixa no rodapé que sobe quando há uma escolha.
+8. **Cartões clicáveis:** fundo branco-creme; quando escolhidos, ganham um contorno verde-escuro mais grosso; o dia escolhido fica todo verde-escuro com texto creme.
+9. **Indisponível:** sem fundo, tudo em cinza e sem poder ser clicado (aula lotada, encerrada, dia fechado).
+10. **Avisos:** dentro da barra verde, em creme e 13px, abaixo do botão; listas vazias aparecem numa caixa com borda bege tracejada e texto cinza centralizado.</div></body></html>

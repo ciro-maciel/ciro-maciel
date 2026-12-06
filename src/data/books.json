@@ -575,5 +575,46 @@
             "detail": "Documentos para preencher e levar ao time",
             "path": "/books/forward-deployed-marketer/kit"
         }
+    },
+    {
+        "slug": "vibe-coding",
+        "title": "Vibe Coding",
+        "subtitle": "Como criar app e sistema conversando com a IA, do primeiro pedido ao sistema no ar com login, dados e cobrança (Edição 2026)",
+        "author": "Ciro Cesar Maciel",
+        "volume": 16,
+        "level": 3,
+        "levelName": "Construir",
+        "hook": "A IA fez o app na sua tela. Ele aguenta outra pessoa?",
+        "summary": "Como conversar com a IA para construir: pedir, conferir o que ela diz que fez, desfazer sem medo e chegar ao sistema no ar com login, dados e cobrança. Conversas reais com data, sem promessa de app pronto.",
+        "thisVolume": "Este é o volume 16, do nível 3. Ele ensina o ofício de construir conversando com a IA, do primeiro pedido ao sistema no ar com login, dados e cobrança, num projeto de exemplo feito do começo ao fim, com as conversas reais e a data de cada uma.",
+        "bullets": [
+            "O ofício de construir conversando com a IA",
+            "Um projeto do primeiro pedido ao sistema no ar",
+            "Conversas reais com a IA, cada uma com a data"
+        ],
+        "audience": "Para quem cria app e sistema conversando com a IA sem ser programador: quem resolve um problema do próprio trabalho, o dono de pequeno negócio que quer tirar da planilha o que controla, e quem começa agora com um agente aberto.",
+        "chapters": [
+            "O que é vibe coding, e onde ele acaba",
+            "Onde construir",
+            "O primeiro pedido",
+            "Pedir, olhar, corrigir",
+            "Desfazer sem medo",
+            "Quando a IA diz que fez",
+            "A cara do sistema",
+            "O que o protótipo esconde",
+            "A chave que não pode vazar",
+            "Quem entra",
+            "Quem vê o quê, e onde ficam os dados",
+            "Cobrar",
+            "No ar",
+            "A primeira pessoa de verdade",
+            "Quando a vibe não basta"
+        ],
+        "cover": "/books/vibe-coding.jpg",
+        "kit": {
+            "label": "Kit online",
+            "detail": "Os pedidos do livro, as conferências e as ferramentas com a data",
+            "path": "/books/vibe-coding/kit"
+        }
     }
 ]

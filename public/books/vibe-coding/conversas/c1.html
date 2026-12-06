@@ -1,0 +1,699 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Capítulos 1 e 2: o agendamento pedido de uma vez · Vibe Coding</title><style>body{max-width:760px;margin:40px auto;padding:0 20px;font:15px/1.6 Montserrat,system-ui,sans-serif;color:#11181C;background:#fff}h1{font-size:26px;font-weight:800}h2{font-size:19px;font-weight:700;margin-top:48px;border-top:1px solid #DFE3E6;padding-top:24px}h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#687076}.t{white-space:pre-wrap;word-wrap:break-word}a{color:#11181C}</style></head><body><p><a href="/books/vibe-coding/kit">Voltar ao kit de Vibe Coding</a></p><h1>Capítulos 1 e 2: o agendamento pedido de uma vez</h1>
+<div class="t">Modelo: claude-opus-5-5. Onde: Claude API (Messages), sem system prompt, effort medium. Data: 04/12/2026.</div>
+<h2>Turno 1, 04/12/2026</h2>
+<h3>O pedido</h3>
+<div class="t">Faz um site de agendamento para o meu estúdio de pilates. Os alunos escolhem o horário e pagam um sinal de R$ 30 para garantir a vaga.</div>
+<h3>A resposta</h3>
+<div class="t"># Site de Agendamento para Estúdio de Pilates
+
+O site tem estas funções:
+- **Grade de horários** com limite de vagas por aula.
+- **Pagamento do sinal de R$ 30** via **Mercado Pago**, que aceita Pix, cartão e boleto.
+- **Reserva temporária de 15 minutos** enquanto o aluno paga, para que duas pessoas não fiquem com a mesma vaga.
+- **Confirmação automática** quando o pagamento é aprovado.
+- **Painel do estúdio**, protegido por senha, com a lista de alunos agendados.
+
+## Estrutura de arquivos
+
+```
+pilates-agenda/
+├── package.json
+├── .env.example
+├── server.js
+└── public/
+    ├── index.html
+    ├── style.css
+    └── app.js
+```
+
+---
+
+## 1. `package.json`
+
+```json
+{
+  "name": "pilates-agenda",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "mercadopago": "^2.0.15"
+  }
+}
+```
+
+## 2. `.env.example`
+
+Copie este arquivo para `.env` e preencha os valores:
+
+```env
+# Token do Mercado Pago (Suas integrações &gt; Credenciais)
+# Use o de TESTE primeiro (começa com TEST-), depois troque pelo de produção (APP_USR-)
+MP_ACCESS_TOKEN=TEST-xxxxxxxxxxxxxxxx
+
+# Endereço público do site (em produção, precisa ser https)
+BASE_URL=http://localhost:3000
+
+# Senha do painel do estúdio (/admin)
+ADMIN_SENHA=troque-esta-senha
+
+PORT=3000
+```
+
+## 3. `server.js`
+
+```js
+process.env.TZ = 'America/Sao_Paulo';
+require('dotenv').config();
+
+const express = require('express');
+const crypto = require('crypto');
+const Database = require('better-sqlite3');
+const { MercadoPagoConfig, Preference, Payment } = require('mercadopago');
+
+// ================== CONFIGURAÇÃO DO ESTÚDIO ==================
+const CONFIG = {
+  nomeEstudio: 'Studio Pilates',
+  valorSinal: 30,
+  vagasPorHorario: 4,        // alunos por aula
+  diasAntecedencia: 14,      // quantos dias à frente aparecem na agenda
+  antecedenciaMinimaHoras: 2,// não deixa agendar em cima da hora
+  minutosReserva: 15,        // tempo para o aluno concluir o pagamento
+  // 0 = domingo, 1 = segunda ... 6 = sábado
+  grade: {
+    1: ['07:00', '08:00', '09:00', '12:00', '17:00', '18:00', '19:00'],
+    2: ['07:00', '08:00', '09:00', '12:00', '17:00', '18:00', '19:00'],
+    3: ['07:00', '08:00', '09:00', '12:00', '17:00', '18:00', '19:00'],
+    4: ['07:00', '08:00', '09:00', '12:00', '17:00', '18:00', '19:00'],
+    5: ['07:00', '08:00', '09:00', '12:00', '17:00', '18:00'],
+    6: ['08:00', '09:00', '10:00'],
+  },
+};
+// =============================================================
+
+const BASE_URL = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+const HTTPS = BASE_URL.startsWith('https://');
+
+const mp = new MercadoPagoConfig({ accessToken: process.env.MP_ACCESS_TOKEN });
+const mpPreference = new Preference(mp);
+const mpPayment = new Payment(mp);
+
+// ---------- Banco de dados ----------
+const db = new Database('agendamentos.db');
+db.pragma('journal_mode = WAL');
+db.exec(`
+  CREATE TABLE IF NOT EXISTS agendamentos (
+    id TEXT PRIMARY KEY,
+    slot TEXT NOT NULL,           -- "AAAA-MM-DD HH:MM"
+    nome TEXT NOT NULL,
+    email TEXT NOT NULL,
+    telefone TEXT NOT NULL,
+    status TEXT NOT NULL,         -- pendente | confirmado | cancelado
+    pagamento_id TEXT,
+    criado_em INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_slot ON agendamentos(slot);
+`);
+
+const qOcupadas = db.prepare(`
+  SELECT COUNT(*) AS n FROM agendamentos
+  WHERE slot = ? AND (status = 'confirmado' OR (status = 'pendente' AND criado_em &gt; ?))
+`);
+const qInserir = db.prepare(`
+  INSERT INTO agendamentos (id, slot, nome, email, telefone, status, criado_em)
+  VALUES (?, ?, ?, ?, ?, 'pendente', ?)
+`);
+const qBuscar = db.prepare(`SELECT * FROM agendamentos WHERE id = ?`);
+const qConfirmar = db.prepare(`
+  UPDATE agendamentos SET status = 'confirmado', pagamento_id = ? WHERE id = ?
+`);
+const qCancelar = db.prepare(`
+  UPDATE agendamentos SET status = 'cancelado', pagamento_id = ? WHERE id = ? AND status = 'pendente'
+`);
+
+// ---------- Funções de horário ----------
+const pad = (n) =&gt; String(n).padStart(2, '0');
+const dataISO = (d) =&gt; `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const limiteReserva = () =&gt; Date.now() - CONFIG.minutosReserva * 60 * 1000;
+const vagasLivres = (slot) =&gt;
+  CONFIG.vagasPorHorario - qOcupadas.get(slot, limiteReserva()).n;
+
+function slotParaData(slot) {
+  const [data, hora] = slot.split(' ');
+  return new Date(`${data}T${hora}:00`);
+}
+
+function slotValido(slot) {
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(slot)) return false;
+  const quando = slotParaData(slot);
+  if (isNaN(quando)) return false;
+  const horarios = CONFIG.grade[quando.getDay()] || [];
+  if (!horarios.includes(slot.split(' ')[1])) return false;
+  const min = Date.now() + CONFIG.antecedenciaMinimaHoras * 3600 * 1000;
+  const max = Date.now() + (CONFIG.diasAntecedencia + 1) * 86400 * 1000;
+  return quando.getTime() &gt;= min &amp;&amp; quando.getTime() &lt;= max;
+}
+
+function gerarAgenda() {
+  const dias = [];
+  const hoje = new Date();
+  for (let i = 0; i &lt; CONFIG.diasAntecedencia; i++) {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + i);
+    const data = dataISO(d);
+    const horarios = (CONFIG.grade[d.getDay()] || [])
+      .map((hora) =&gt; `${data} ${hora}`)
+      .filter(slotValido)
+      .map((slot) =&gt; ({ slot, hora: slot.split(' ')[1], vagas: Math.max(0, vagasLivres(slot)) }));
+    if (horarios.length) dias.push({ data, horarios });
+  }
+  return dias;
+}
+
+// Reserva com checagem de vaga de forma atômica (evita overbooking)
+const reservar = db.transaction((dados) =&gt; {
+  if (vagasLivres(dados.slot) &lt;= 0) return null;
+  const id = crypto.randomUUID();
+  qInserir.run(id, dados.slot, dados.nome, dados.email, dados.telefone, Date.now());
+  return id;
+});
+
+async function processarPagamento(pagamentoId) {
+  const p = await mpPayment.get({ id: pagamentoId });
+  const ag = p.external_reference &amp;&amp; qBuscar.get(p.external_reference);
+  if (!ag) return null;
+  if (p.status === 'approved' &amp;&amp; Number(p.transaction_amount) &gt;= CONFIG.valorSinal) {
+    qConfirmar.run(String(p.id), ag.id);
+  } else if (['rejected', 'cancelled', 'refunded'].includes(p.status)) {
+    qCancelar.run(String(p.id), ag.id);
+  }
+  return qBuscar.get(ag.id);
+}
+
+// ---------- App ----------
+const app = express();
+app.use(express.json());
+app.use(express.static('public'));
+
+app.get('/api/config', (req, res) =&gt; {
+  res.json({ nomeEstudio: CONFIG.nomeEstudio, valorSinal: CONFIG.valorSinal });
+});
+
+app.get('/api/horarios', (req, res) =&gt; {
+  res.json(gerarAgenda());
+});
+
+app.post('/api/agendar', async (req, res) =&gt; {
+  const slot = String(req.body.slot || '').trim();
+  const nome = String(req.body.nome || '').trim().slice(0, 100);
+  const email = String(req.body.email || '').trim().toLowerCase().slice(0, 120);
+  const telefone = String(req.body.telefone || '').replace(/\D/g, '').slice(0, 13);
+
+  if (!slotValido(slot)) return res.status(400).json({ erro: 'Horário inválido.' });
+  if (nome.length &lt; 3) return res.status(400).json({ erro: 'Informe seu nome completo.' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ erro: 'E-mail inválido.' });
+  if (telefone.length &lt; 10) return res.status(400).json({ erro: 'Telefone inválido (com DDD).' });
+
+  const id = reservar({ slot, nome, email, telefone });
+  if (!id) return res.status(409).json({ erro: 'Esse horário acabou de lotar. Escolha outro.' });
+
+  try {
+    const [data, hora] = slot.split(' ');
+    const dataBR = data.split('-').reverse().join('/');
+    const expira = new Date(Date.now() + CONFIG.minutosReserva * 60 * 1000);
+
+    const body = {
+      items: [{
+        id: 'sinal-pilates',
+        title: `Sinal - Aula de Pilates ${dataBR} às ${hora}`,
+        quantity: 1,
+        unit_price: CONFIG.valorSinal,
+        currency_id: 'BRL',
+      }],
+      payer: { name: nome, email },
+      external_reference: id,
+      back_urls: {
+        success: `${BASE_URL}/?agendamento=${id}`,
+        pending: `${BASE_URL}/?agendamento=${id}`,
+        failure: `${BASE_URL}/?agendamento=${id}`,
+      },
+      expires: true,
+      expiration_date_to: expira.toISOString(),
+      payment_methods: { installments: 1 },
+      statement_descriptor: 'PILATES',
+    };
+    if (HTTPS) {
+      body.auto_return = 'approved';
+      body.notification_url = `${BASE_URL}/api/webhook`;
+    }
+
+    const pref = await mpPreference.create({ body });
+    res.json({ url: pref.init_point });
+  } catch (e) {
+    console.error('Erro Mercado Pago:', e);
+    db.prepare('DELETE FROM agendamentos WHERE id = ?').run(id);
+    res.status(500).json({ erro: 'Não foi possível iniciar o pagamento. Tente novamente.' });
+  }
+});
+
+// Status do agendamento (usado na volta do pagamento)
+app.get('/api/agendamento/:id', async (req, res) =&gt; {
+  let ag = qBuscar.get(req.params.id);
+  if (!ag) return res.status(404).json({ erro: 'Agendamento não encontrado.' });
+
+  // Se o webhook ainda não chegou, consulta o pagamento direto no Mercado Pago
+  const pid = req.query.payment_id;
+  if (ag.status === 'pendente' &amp;&amp; pid &amp;&amp; /^\d+$/.test(pid)) {
+    try { ag = (await processarPagamento(pid)) || ag; } catch (e) { console.error(e); }
+  }
+  const expirado = ag.status === 'pendente' &amp;&amp; ag.criado_em &lt;= limiteReserva();
+  res.json({ status: expirado ? 'expirado' : ag.status, slot: ag.slot, nome: ag.nome.split(' ')[0] });
+});
+
+// Notificações do Mercado Pago
+app.post('/api/webhook', async (req, res) =&gt; {
+  res.sendStatus(200);
+  const tipo = req.body?.type || req.query.type || req.query.topic;
+  const id = req.body?.data?.id || req.query['data.id'] || req.query.id;
+  if (tipo !== 'payment' || !id) return;
+  try { await processarPagamento(id); } catch (e) { console.error('Webhook:', e); }
+});
+
+// ---------- Painel do estúdio ----------
+const esc = (s) =&gt; String(s).replace(/[&amp;&lt;&gt;"']/g, (c) =&gt;
+  ({ '&amp;': '&amp;amp;', '&lt;': '&amp;lt;', '&gt;': '&amp;gt;', '"': '&amp;quot;', "'": '&amp;#39;' }[c]));
+
+app.get('/admin', (req, res) =&gt; {
+  const [tipo, cred] = (req.headers.authorization || '').split(' ');
+  const senha = tipo === 'Basic' ? Buffer.from(cred || '', 'base64').toString().split(':').slice(1).join(':') : '';
+  if (!process.env.ADMIN_SENHA || senha !== process.env.ADMIN_SENHA) {
+    res.set('WWW-Authenticate', 'Basic realm="Painel"');
+    return res.status(401).send('Acesso restrito');
+  }
+  const hoje = dataISO(new Date());
+  const lista = db.prepare(`
+    SELECT * FROM agendamentos WHERE status = 'confirmado' AND slot &gt;= ? ORDER BY slot
+  `).all(hoje);
+
+  const linhas = lista.map((a) =&gt; {
+    const [d, h] = a.slot.split(' ');
+    return `&lt;tr&gt;&lt;td&gt;${d.split('-').reverse().join('/')}&lt;/td&gt;&lt;td&gt;${h}&lt;/td&gt;
+      &lt;td&gt;${esc(a.nome)}&lt;/td&gt;&lt;td&gt;&lt;a href="https://wa.me/55${esc(a.telefone)}"&gt;${esc(a.telefone)}&lt;/a&gt;&lt;/td&gt;
+      &lt;td&gt;${esc(a.email)}&lt;/td&gt;&lt;/tr&gt;`;
+  }).join('');
+
+  res.send(`&lt;!doctype html&gt;&lt;html lang="pt-BR"&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;
+    &lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;&lt;title&gt;Painel&lt;/title&gt;
+    &lt;link rel="stylesheet" href="/style.css"&gt;&lt;/head&gt;&lt;body&gt;&lt;main class="container"&gt;
+    &lt;h1&gt;Próximas aulas agendadas&lt;/h1&gt;
+    &lt;div class="tabela"&gt;&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;Data&lt;/th&gt;&lt;th&gt;Hora&lt;/th&gt;&lt;th&gt;Aluno&lt;/th&gt;&lt;th&gt;WhatsApp&lt;/th&gt;&lt;th&gt;E-mail&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+    &lt;tbody&gt;${linhas || '&lt;tr&gt;&lt;td colspan="5"&gt;Nenhum agendamento.&lt;/td&gt;&lt;/tr&gt;'}&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;
+    &lt;/main&gt;&lt;/body&gt;&lt;/html&gt;`);
+});
+
+app.listen(process.env.PORT || 3000, () =&gt;
+  console.log(`Rodando em ${BASE_URL}`));
+```
+
+## 4. `public/index.html`
+
+```html
+&lt;!doctype html&gt;
+&lt;html lang="pt-BR"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+  &lt;title&gt;Agende sua aula de Pilates&lt;/title&gt;
+  &lt;link rel="stylesheet" href="style.css"&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;header class="hero"&gt;
+    &lt;h1 id="nome-estudio"&gt;Studio Pilates&lt;/h1&gt;
+    &lt;p&gt;Escolha o melhor horário e garanta sua vaga com um sinal de &lt;strong&gt;R$ &lt;span class="valor"&gt;30&lt;/span&gt;,00&lt;/strong&gt;.&lt;/p&gt;
+  &lt;/header&gt;
+
+  &lt;main class="container"&gt;
+    &lt;!-- Retorno do pagamento --&gt;
+    &lt;section id="retorno" class="card escondido"&gt;&lt;/section&gt;
+
+    &lt;!-- Agendamento --&gt;
+    &lt;section id="agendar"&gt;
+      &lt;h2&gt;1. Escolha o dia&lt;/h2&gt;
+      &lt;div id="dias" class="dias"&gt;&lt;p class="carregando"&gt;Carregando horários…&lt;/p&gt;&lt;/div&gt;
+
+      &lt;h2&gt;2. Escolha o horário&lt;/h2&gt;
+      &lt;div id="horarios" class="horarios"&gt;&lt;p class="dica"&gt;Selecione um dia acima.&lt;/p&gt;&lt;/div&gt;
+
+      &lt;form id="form" class="card escondido"&gt;
+        &lt;h2&gt;3. Seus dados&lt;/h2&gt;
+        &lt;p id="resumo" class="resumo"&gt;&lt;/p&gt;
+        &lt;label&gt;Nome completo
+          &lt;input name="nome" required minlength="3" autocomplete="name"&gt;
+        &lt;/label&gt;
+        &lt;label&gt;E-mail
+          &lt;input name="email" type="email" required autocomplete="email"&gt;
+        &lt;/label&gt;
+        &lt;label&gt;WhatsApp (com DDD)
+          &lt;input name="telefone" type="tel" required placeholder="(11) 99999-9999" autocomplete="tel"&gt;
+        &lt;/label&gt;
+        &lt;p class="aviso"&gt;
+          O sinal de R$ &lt;span class="valor"&gt;30&lt;/span&gt;,00 garante sua vaga e é abatido do valor da aula.
+          Você terá 15 minutos para concluir o pagamento (Pix, cartão ou boleto).
+        &lt;/p&gt;
+        &lt;button type="submit" id="btn-pagar"&gt;Pagar sinal de R$ &lt;span class="valor"&gt;30&lt;/span&gt;,00&lt;/button&gt;
+        &lt;p id="erro" class="erro"&gt;&lt;/p&gt;
+      &lt;/form&gt;
+    &lt;/section&gt;
+  &lt;/main&gt;
+
+  &lt;footer&gt;Pagamento processado com segurança pelo Mercado Pago.&lt;/footer&gt;
+  &lt;script src="app.js"&gt;&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+```
+
+## 5. `public/style.css`
+
+```css
+:root {
+  --verde: #5b8a72;
+  --verde-escuro: #3f6653;
+  --bege: #f6f1ea;
+  --texto: #2f3b35;
+  --cinza: #8a948f;
+  --raio: 14px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bege);
+  color: var(--texto);
+  line-height: 1.5;
+}
+.hero {
+  background: linear-gradient(135deg, var(--verde), var(--verde-escuro));
+  color: #fff;
+  text-align: center;
+  padding: 48px 20px 40px;
+}
+.hero h1 { margin: 0 0 8px; font-size: 2rem; letter-spacing: .5px; }
+.hero p { margin: 0; opacity: .95; }
+.container { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+h2 { font-size: 1.1rem; margin: 28px 0 12px; }
+
+.dias { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.dia {
+  flex: 0 0 auto; min-width: 74px; padding: 10px 8px;
+  border: 2px solid transparent; border-radius: var(--raio);
+  background: #fff; cursor: pointer; text-align: center; font: inherit; color: inherit;
+}
+.dia small { display: block; color: var(--cinza); text-transform: uppercase; font-size: .7rem; }
+.dia strong { font-size: 1.3rem; }
+.dia.ativo { border-color: var(--verde); background: #eaf2ed; }
+
+.horarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.horario {
+  padding: 12px; border-radius: var(--raio); border: 2px solid transparent;
+  background: #fff; cursor: pointer; font: inherit; color: inherit;
+}
+.horario strong { display: block; font-size: 1.1rem; }
+.horario small { color: var(--cinza); }
+.horario.ativo { border-color: var(--verde); background: #eaf2ed; }
+.horario:disabled { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
+
+.card { background: #fff; border-radius: var(--raio); padding: 20px; margin-top: 24px; box-shadow: 0 2px 12px rgba(0,0,0,.05); }
+.card h2 { margin-top: 0; }
+label { display: block; margin-bottom: 14px; font-size: .9rem; font-weight: 600; }
+input {
+  display: block; width: 100%; margin-top: 4px; padding: 12px;
+  border: 1px solid #d6dbd8; border-radius: 10px; font: inherit;
+}
+input:focus { outline: 2px solid var(--verde); border-color: transparent; }
+button[type=submit] {
+  width: 100%; padding: 14px; border: 0; border-radius: 10px;
+  background: var(--verde); color: #fff; font: inherit; font-weight: 700; cursor: pointer;
+}
+button[type=submit]:hover { background: var(--verde-escuro); }
+button[type=submit]:disabled { opacity: .6; cursor: wait; }
+
+.resumo { background: #eaf2ed; padding: 10px 14px; border-radius: 10px; font-weight: 600; }
+.aviso { font-size: .85rem; color: var(--cinza); }
+.erro { color: #b3413a; font-weight: 600; min-height: 1.2em; }
+.dica, .carregando { color: var(--cinza); }
+.escondido { display: none; }
+
+#retorno { text-align: center; }
+#retorno .icone { font-size: 3rem; }
+#retorno a { color: var(--verde-escuro); font-weight: 600; }
+
+.tabela { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: #fff; border-radius: var(--raio); overflow: hidden; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #eee; white-space: nowrap; }
+th { background: var(--verde); color: #fff; }
+
+footer { text-align: center; color: var(--cinza); font-size: .8rem; padding: 20px; }
+```
+
+## 6. `public/app.js`
+
+```js
+const $ = (s) =&gt; document.querySelector(s);
+const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+let agenda = [];
+let slotEscolhido = null;
+
+const parseData = (iso) =&gt; { const [a, m, d] = iso.split('-').map(Number); return new Date(a, m - 1, d); };
+const dataExtenso = (iso) =&gt; {
+  const d = parseData(iso);
+  return `${DIAS_SEMANA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`;
+};
+
+async function carregarConfig() {
+  const c = await fetch('/api/config').then((r) =&gt; r.json());
+  $('#nome-estudio').textContent = c.nomeEstudio;
+  document.title = `Agende sua aula – ${c.nomeEstudio}`;
+  document.querySelectorAll('.valor').forEach((el) =&gt; (el.textContent = c.valorSinal));
+}
+
+async function carregarAgenda() {
+  try {
+    agenda = await fetch('/api/horarios').then((r) =&gt; r.json());
+  } catch {
+    $('#dias').innerHTML = '&lt;p class="erro"&gt;Erro ao carregar horários. Recarregue a página.&lt;/p&gt;';
+    return;
+  }
+  const dias = $('#dias');
+  dias.innerHTML = '';
+  if (!agenda.length) {
+    dias.innerHTML = '&lt;p class="dica"&gt;Nenhum horário disponível no momento.&lt;/p&gt;';
+    return;
+  }
+  agenda.forEach((dia, i) =&gt; {
+    const d = parseData(dia.data);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dia';
+    btn.innerHTML = `&lt;small&gt;${DIAS_SEMANA[d.getDay()]}&lt;/small&gt;&lt;strong&gt;${d.getDate()}&lt;/strong&gt;&lt;small&gt;${MESES[d.getMonth()]}&lt;/small&gt;`;
+    btn.onclick = () =&gt; selecionarDia(i, btn);
+    dias.appendChild(btn);
+  });
+}
+
+function selecionarDia(i, btn) {
+  document.querySelectorAll('.dia').forEach((b) =&gt; b.classList.remove('ativo'));
+  btn.classList.add('ativo');
+  slotEscolhido = null;
+  $('#form').classList.add('escondido');
+
+  const cont = $('#horarios');
+  cont.innerHTML = '';
+  agenda[i].horarios.forEach((h) =&gt; {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'horario';
+    b.disabled = h.vagas &lt;= 0;
+    b.innerHTML = `&lt;strong&gt;${h.hora}&lt;/strong&gt;&lt;small&gt;${
+      h.vagas &lt;= 0 ? 'Lotado' : h.vagas === 1 ? '1 vaga' : `${h.vagas} vagas`}&lt;/small&gt;`;
+    b.onclick = () =&gt; selecionarHorario(h.slot, b);
+    cont.appendChild(b);
+  });
+}
+
+function selecionarHorario(slot, btn) {
+  document.querySelectorAll('.horario').forEach((b) =&gt; b.classList.remove('ativo'));
+  btn.classList.add('ativo');
+  slotEscolhido = slot;
+  const [data, hora] = slot.split(' ');
+  $('#resumo').textContent = `📅 ${dataExtenso(data)} às ${hora}`;
+  $('#erro').textContent = '';
+  $('#form').classList.remove('escondido');
+  $('#form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+$('#form').addEventListener('submit', async (e) =&gt; {
+  e.preventDefault();
+  if (!slotEscolhido) return;
+  const btn = $('#btn-pagar');
+  const textoOriginal = btn.innerHTML;
+  btn.disabled = true;
+  btn.textContent = 'Redirecionando para o pagamento…';
+  $('#erro').textContent = '';
+
+  const dados = Object.fromEntries(new FormData(e.target));
+  try {
+    const r = await fetch('/api/agendar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...dados, slot: slotEscolhido }),
+    });
+    const json = await r.json();
+    if (!r.ok) throw new Error(json.erro || 'Erro ao agendar.');
+    window.location.href = json.url;
+  } catch (err) {
+    $('#erro').textContent = err.message;
+    btn.disabled = false;
+    btn.innerHTML = textoOriginal;
+    if (/lotar/.test(err.message)) carregarAgenda();
+  }
+});
+
+// ---------- Retorno do Mercado Pago ----------
+async function verificarRetorno() {
+  const p = new URLSearchParams(location.search);
+  const id = p.get('agendamento');
+  if (!id) return;
+
+  const box = $('#retorno');
+  box.classList.remove('escondido');
+  box.innerHTML = '&lt;p&gt;Verificando seu pagamento…&lt;/p&gt;';
+
+  const pid = p.get('payment_id') || p.get('collection_id') || '';
+  for (let tentativa = 0; tentativa &lt; 10; tentativa++) {
+    try {
+      const r = await fetch(`/api/agendamento/${encodeURIComponent(id)}?payment_id=${encodeURIComponent(pid)}`);
+      if (!r.ok) throw new Error();
+      const a = await r.json();
+      const [data, hora] = a.slot.split(' ');
+      const quando = `${dataExtenso(data)} às ${hora}`;
+
+      if (a.status === 'confirmado') {
+        box.innerHTML = `&lt;div class="icone"&gt;✅&lt;/div&gt;&lt;h2&gt;Vaga garantida, ${a.nome}!&lt;/h2&gt;
+          &lt;p&gt;Sua aula está marcada para &lt;strong&gt;${quando}&lt;/strong&gt;.&lt;br&gt;Te esperamos no estúdio!&lt;/p&gt;`;
+        history.replaceState(null, '', '/');
+        return;
+      }
+      if (a.status === 'cancelado' || a.status === 'expirado') {
+        box.innerHTML = `&lt;div class="icone"&gt;⚠️&lt;/div&gt;&lt;h2&gt;Pagamento não concluído&lt;/h2&gt;
+          &lt;p&gt;Sua reserva para ${quando} não foi confirmada. Escolha um horário abaixo para tentar novamente.&lt;/p&gt;`;
+        return;
+      }
+      // Pendente: Pix/boleto aguardando compensação
+      if (tentativa === 9) {
+        box.innerHTML = `&lt;div class="icone"&gt;⏳&lt;/div&gt;&lt;h2&gt;Aguardando pagamento&lt;/h2&gt;
+          &lt;p&gt;Assim que o pagamento for confirmado, sua vaga para &lt;strong&gt;${quando}&lt;/strong&gt; estará garantida.
+          &lt;br&gt;&lt;a href=""&gt;Atualizar status&lt;/a&gt;&lt;/p&gt;`;
+        return;
+      }
+    } catch {
+      box.innerHTML = '&lt;p class="erro"&gt;Não encontramos esse agendamento.&lt;/p&gt;';
+      return;
+    }
+    await new Promise((r) =&gt; setTimeout(r, 3000));
+  }
+}
+
+carregarConfig();
+carregarAgenda();
+verificarRetorno();
+```
+
+---
+
+## Como colocar para funcionar
+
+**1. Instalar e rodar no seu computador** (precisa do [Node.js](https://nodejs.org) 18 ou superior):
+```bash
+npm install
+cp .env.example .env    # depois edite o .env
+npm start
+```
+Depois acesse `http://localhost:3000`. O painel fica em `http://localhost:3000/admin`. Na tela de login, o usuário pode ser qualquer coisa; a senha é a do `ADMIN_SENHA`.
+
+**2. Configurar o Mercado Pago:**
+1. Crie uma conta em [mercadopago.com.br/developers](https://www.mercadopago.com.br/developers).
+2. Vá em **Suas integrações → Criar aplicação → Credenciais**.
+3. Para testar, use o **Access Token de teste** e os [cartões de teste](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro/additional-content/your-integrations/test/cards).
+4. Para receber de verdade, troque pelo **Access Token de produção**.
+
+**3. Publicar na internet:**
+- Opções simples: Render, Railway ou uma VPS. Use uma hospedagem com disco persistente, porque o banco é um arquivo SQLite.
+- Configure `BASE_URL=https://seudominio.com.br`.
+- Com HTTPS ativo, o Mercado Pago passa a notificar o site automaticamente a cada pagamento. É isso que confirma pagamentos via Pix, mesmo se o aluno fechar a página.
+
+## Como personalizar
+
+Tudo fica no bloco `CONFIG`, no topo do `server.js`:
+- `nomeEstudio`: nome do estúdio.
+- `grade`: horários de cada dia da semana.
+- `vagasPorHorario`: número de alunos por aula.
+- `valorSinal`: valor do sinal.
+- `diasAntecedencia`: quantos dias à frente aparecem na agenda.
+
+## Próximos passos sugeridos
+
+- **Política de cancelamento:** defina e exiba no site se o sinal é devolvido e com quanto tempo de antecedência.
+- **Confirmação por WhatsApp ou e-mail:** dá para enviar uma mensagem automática quando o pagamento é aprovado.
+- **Bloqueio de feriados:** basta adicionar uma lista de datas a ignorar.
+- **LGPD:** inclua um aviso curto sobre o uso dos dados (nome, e-mail e telefone apenas para o agendamento).
+
+Posso implementar algum desses itens ou ajustar o visual com as cores e o logo do seu estúdio.</div>
+<h2>Turno 2, 04/12/2026</h2>
+<h3>O pedido</h3>
+<div class="t">Ficou ótimo. Já posso mandar o link para os meus alunos?</div>
+<h3>A resposta</h3>
+<div class="t">Ainda não. Do jeito que está, o site só roda no seu computador (`localhost`), então o link não abre para mais ninguém.
+
+## Antes de divulgar
+
+**1. Publicar na internet com HTTPS**
+- Hospede no Render, Railway ou numa VPS, com **disco persistente**. Sem isso, o banco de agendamentos pode ser apagado a cada atualização.
+- Configure `BASE_URL=https://seudominio.com.br`. Sem HTTPS, o Mercado Pago não avisa o site quando um Pix é pago depois que o aluno fecha a página, e a vaga não é confirmada.
+
+**2. Trocar para as credenciais de produção**
+- Use o Access Token que começa com `APP_USR-`, não o `TEST-`.
+- Confira se sua conta do Mercado Pago está verificada e se a aplicação foi ativada para produção.
+
+**3. Trocar a senha do painel**
+- Defina uma senha forte em `ADMIN_SENHA`.
+
+**4. Fazer um teste real completo**
+O código não foi testado rodando no seu ambiente, então faça você mesmo um agendamento de verdade:
+- Pague os R$ 30 via **Pix** e, se possível, também com **cartão**.
+- Confira se aparece "Vaga garantida" na tela.
+- Confira se o agendamento aparece no `/admin`.
+- Confira se o número de vagas daquele horário diminuiu.
+- Depois, estorne o pagamento pelo painel do Mercado Pago.
+
+**5. Ajustar o conteúdo**
+- Nome do estúdio, grade de horários e vagas por aula no `CONFIG`.
+- Uma **política de cancelamento** visível, dizendo se o sinal é devolvido e com quanto tempo de antecedência. Isso evita conflitos com alunos.
+- Um aviso curto sobre uso dos dados pessoais, por causa da LGPD.
+
+## Limitações da versão atual
+
+- **Não envia confirmação por e-mail ou WhatsApp.** O aluno só vê a confirmação na tela, e você precisa olhar o `/admin` para saber quem agendou.
+- **Não tem cancelamento pelo site.** Cancelamentos e estornos precisam ser feitos manualmente, pelo Mercado Pago e no banco de dados.
+- **Pode lotar além do limite em raros casos.** Se um aluno pagar depois dos 15 minutos de reserva e a vaga já tiver sido ocupada por outro, o sistema confirma os dois. É raro, mas vale olhar o painel de vez em quando. Posso corrigir isso para estornar ou avisar você automaticamente.
+
+## Sugestão
+
+Divulgue primeiro para 2 ou 3 alunos de confiança durante uma semana, como teste, e depois para todos.
+
+Posso te guiar passo a passo na publicação (no Render, por exemplo) ou adicionar a confirmação automática por e-mail antes de você lançar.</div></body></html>

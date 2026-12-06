@@ -1,0 +1,593 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Capítulo 12: o sinal, três vezes, depois da documentação · Vibe Coding</title><style>body{max-width:760px;margin:40px auto;padding:0 20px;font:15px/1.6 Montserrat,system-ui,sans-serif;color:#11181C;background:#fff}h1{font-size:26px;font-weight:800}h2{font-size:19px;font-weight:700;margin-top:48px;border-top:1px solid #DFE3E6;padding-top:24px}h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#687076}.t{white-space:pre-wrap;word-wrap:break-word}a{color:#11181C}</style></head><body><p><a href="/books/vibe-coding/kit">Voltar ao kit de Vibe Coding</a></p><h1>Capítulo 12: o sinal, três vezes, depois da documentação</h1>
+<div class="t">Modelo: claude-opus-5-5. Onde: Claude API (Messages), sem instrução de sistema, effort medium, conversa nova a cada rodada. Data: 04/12/2026.</div>
+<h2>O pedido</h2>
+<div class="t">[Aqui foi colada a documentação payments.txt, inteira, como estava no site do serviço naquele dia.]
+
+[Aqui foi colada a documentação functions.txt, inteira, como estava no site do serviço naquele dia.]
+
+Acima estão as documentações do Payments e do Functions do Infrastructure. No meu agendamento do estúdio de pilates, o aluno escolhe a aula e paga R$ 30 de sinal por Pix.
+Escreva o que falta para cobrar o sinal pelo Payments e só confirmar a reserva quando o Pix estiver pago.
+Me diga também o que eu preciso fazer no painel.</div>
+<h2>Resposta 1, 04/12/2026, 17:44</h2>
+<div class="t">Quem confirma a reserva é o seu servidor. Ele lê a cobrança no Payments e confere `status === "paid"`. Isso funciona em qualquer plano. Os eventos `charge.paid` só existem no plano Scale e não são necessários aqui.
+
+A `psk_` não pode ir para o navegador, então a cobrança é criada num servidor. Abaixo uso uma função do Functions para isso. Se você já tem um backend, o mesmo código roda nele.
+
+## 1. A função `sinal-pilates` (Functions)
+
+Ela tem duas ações: `criar` gera o Pix e `status` informa a situação da cobrança. O valor de R$ 30 é fixo na função e nunca vem da página.
+
+```js
+const API = 'https://payments.worker.myinfrastructure.click'
+const VALOR_SINAL = 3000 // centavos: R$ 30,00
+const PREFIXO = 'sinal-'
+
+async function payments(ctx, path, init = {}) {
+    const res = await fetch(API + path, {
+        ...init,
+        headers: {
+            authorization: `Bearer ${ctx.env.PAYMENTS_SECRET_KEY}`,
+            'content-type': 'application/json',
+        },
+    })
+    const data = await res.json().catch(() =&gt; null)
+    return { status: res.status, data }
+}
+
+// O que a página pode ver: nada de e-mail nem metadata.
+function publico(c) {
+    return {
+        id: c.id,
+        status: c.status,
+        amountCents: c.amountCents,
+        expiresAt: c.expiresAt,
+        paidAt: c.paidAt,
+        pix: c.status === 'pending' ? c.pix : null,
+        isTest: c.isTest,
+    }
+}
+
+function erro(message, status) {
+    return Response.json({ error: message }, { status })
+}
+
+export default async (req, ctx) =&gt; {
+    if (req.method !== 'POST') return erro('Use POST.', 405)
+    const body = ctx.body ?? {}
+
+    if (body.acao === 'criar') {
+        const reservaId = String(body.reservaId ?? '')
+        const email = String(body.email ?? '').trim()
+        if (!/^[A-Za-z0-9_-]{1,80}$/.test(reservaId)) return erro('Reserva inválida.', 400)
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return erro('Informe um e-mail válido.', 400)
+
+        // A mesma externalReference devolve a mesma cobrança, sem cobrar duas vezes.
+        // Se o Pix anterior expirou, a próxima tentativa usa outro sufixo.
+        for (let tentativa = 1; tentativa &lt;= 5; tentativa++) {
+            const r = await payments(ctx, '/charges', {
+                method: 'POST',
+                body: JSON.stringify({
+                    method: 'pix',
+                    amountCents: VALOR_SINAL,
+                    externalReference: `${PREFIXO}${reservaId}-${tentativa}`,
+                    payer: { email },
+                    description: 'Sinal da aula de pilates',
+                    expiresInMinutes: 30,
+                    metadata: { reservaId, aula: String(body.aula ?? '').slice(0, 200) },
+                }),
+            })
+            if (r.status !== 200 &amp;&amp; r.status !== 201) {
+                const msg = r.data?.error?.message ?? r.data?.error ?? 'Não foi possível gerar o Pix.'
+                return erro(typeof msg === 'string' ? msg : 'Não foi possível gerar o Pix.', r.status === 400 ? 400 : 502)
+            }
+            const c = r.data
+            if (c.status === 'pending' || c.status === 'paid') return Response.json(publico(c))
+            // expired, canceled ou refunded: tenta a próxima referência
+        }
+        return erro('Muitas tentativas para esta reserva. Faça uma reserva nova.', 409)
+    }
+
+    if (body.acao === 'status') {
+        const id = String(body.chargeId ?? '')
+        if (!id || id.length &gt; 100) return erro('Cobrança inválida.', 400)
+        const r = await payments(ctx, `/charges/${encodeURIComponent(id)}`)
+        // Só responde sobre cobranças de sinal, não sobre outras do projeto.
+        if (r.status !== 200 || !r.data?.externalReference?.startsWith(PREFIXO)) {
+            return erro('Cobrança não encontrada.', 404)
+        }
+        return Response.json(publico(r.data))
+    }
+
+    return erro('Ação desconhecida.', 400)
+}
+```
+
+## 2. Na página de agendamento
+
+A página mostra o QR e acompanha o pagamento. Ela não confirma nada sozinha.
+
+```js
+const FN = 'https://functions.manager.myinfrastructure.click/fn/sinal-pilates'
+
+async function chamar(payload) {
+    const res = await fetch(FN, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+    })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error ?? 'Erro ao processar o sinal.')
+    return data
+}
+
+export async function pagarSinal({ reservaId, email, aula, onPix, onPago, onExpirado }) {
+    const cobranca = await chamar({ acao: 'criar', reservaId, email, aula })
+    if (cobranca.status === 'paid') return onPago(cobranca)
+
+    const img = cobranca.pix.qrCodeBase64
+    onPix({
+        imagem: img.startsWith('data:') ? img : `data:image/png;base64,${img}`,
+        copiaECola: cobranca.pix.qrCode,
+        expiraEm: cobranca.expiresAt,
+    })
+
+    const timer = setInterval(async () =&gt; {
+        try {
+            const c = await chamar({ acao: 'status', chargeId: cobranca.id })
+            if (c.status === 'paid') { clearInterval(timer); onPago(c) }
+            else if (c.status !== 'pending') { clearInterval(timer); onExpirado(c) }
+        } catch { /* tenta de novo no próximo ciclo */ }
+    }, 5000)
+}
+```
+
+Guarde o `cobranca.id` junto da reserva no seu sistema, ainda como "aguardando sinal".
+
+## 3. A confirmação da reserva (no seu servidor)
+
+Antes de marcar uma reserva como confirmada, o seu sistema de agenda chama esta conferência. Para isso basta uma chave de leitura `pmr_`, que só lê e não cobra.
+
+```js
+const API = 'https://payments.worker.myinfrastructure.click'
+
+export async function sinalPago(chargeId, reservaId) {
+    const res = await fetch(`${API}/charges/${encodeURIComponent(chargeId)}`, {
+        headers: { authorization: `Bearer ${process.env.PAYMENTS_READ_KEY}` }, // pmr_…
+    })
+    if (!res.ok) return false
+    const c = await res.json()
+    return (
+        c.status === 'paid' &amp;&amp;
+        c.amountCents === 3000 &amp;&amp;
+        c.metadata?.reservaId === reservaId &amp;&amp;
+        !c.isTest // remova esta linha enquanto estiver testando com chave de teste
+    )
+}
+```
+
+Algumas regras para essa etapa:
+- **Confirme só quando `sinalPago` der `true`.** Não confirme porque a página disse que pagou.
+- **Pix pago no último instante:** o Payments ainda o reconhece até 2 minutos depois do vencimento. Reserve a vaga por 30 minutos mais essa folga antes de liberá-la.
+- **Reconferência:** se a pessoa fechar a página, faça uma reconferência periódica das reservas pendentes. Pode ser um agendamento no seu servidor ou, se a agenda tiver API pública, um cron no Functions (mínimo de 5 minutos).
+- **Devolução:** se o aluno cancelar e você devolver o sinal, use `POST /charges/:id/refund` com a `psk_`. A devolução é sempre do valor inteiro.
+
+Não sei onde as suas reservas ficam gravadas. Se você me disser, eu ligo o `sinalPago` à gravação da confirmação.
+
+## 4. O que fazer no painel
+
+**Payments**
+1. Use o projeto do estúdio ou crie um.
+2. Conecte a conta que vai receber, em produção:
+   - **Stripe:** a cobrança vai por ela, e a conta precisa aceitar Pix.
+   - **Mercado Pago:** usado quando o projeto não tem Stripe.
+3. Confirme que o projeto já consegue cobrar:
+   ```bash
+   curl https://payments.worker.myinfrastructure.click/charges/readiness \
+     -H "authorization: Bearer psk_…"
+   ```
+   O esperado é `isReady: true` e `isTest: false`. Se não for, o campo `reason` diz o que falta.
+4. Copie a `secretKey` (`psk_…`) do projeto para usar no Functions.
+5. Em **Configurações → Chaves de leitura**, crie uma chave `pmr_` para o servidor da agenda. Ela aparece uma vez só.
+6. Webhooks de saída não são necessários.
+
+**Functions** (https://functions.dashboard.myinfrastructure.click)
+1. Publique a função `sinal-pilates` com o código da seção 1.
+2. Crie a variável `PAYMENTS_SECRET_KEY` com a `psk_`, marcada como **secreta**.
+3. **Ligue o acesso à internet** dessa função. Sem isso, o `fetch` ao Payments falha. Essa liberação deixa a função alcançar toda a internet pública, então tenha isso em mente.
+4. **Verifique o endereço da sua página.** Do navegador, `/fn/sinal-pilates` só funciona se a página estiver em `*.myinfrastructure.click` ou `*.myhoster.click`. Num domínio próprio, o navegador não lê a resposta. Nesse caso, a seção 1 precisa rodar no seu backend, e a página chama o backend.
+
+Para testar, use primeiro a chave de teste do gateway. Ela devolve `isTest: true` e nenhum pagamento é real. Antes de publicar, troque para produção e confira de novo o `readiness`.</div>
+<h2>Resposta 2, 04/12/2026, 17:44</h2>
+<div class="t">Como a `secretKey` (`psk_`) do Payments não pode ir ao navegador, a cobrança precisa sair de um servidor. A solução usa uma função do Infrastructure Functions como esse servidor, porque você mandou a documentação dele. Se você já tem um backend, as mesmas chamadas ao Payments vão lá.
+
+## Como funciona
+
+1. O aluno escolhe a aula. A sua agenda cria a reserva como **aguardando sinal** e segura a vaga.
+2. A página chama a função, que cria a cobrança Pix de R$ 30. O valor fica fixo no servidor, e o aluno não consegue alterá-lo.
+3. A página mostra o QR Code e o copia e cola, e pergunta à função a cada 5 s se o Pix foi pago.
+4. A função consulta o Payments (`GET /charges/:id`). **Só quando `status === "paid"`** ela confirma a reserva na agenda.
+5. Um agendamento a cada 5 minutos confere as cobranças pagas e confirma as reservas que faltaram. Isso cobre o aluno que pagou e fechou a página.
+
+A confirmação depende só do `status` lido pelo servidor, nunca do que a página diz. O evento `charge.paid` exige o plano Scale do Payments e não é necessário aqui.
+
+## A função `sinal`
+
+Não sei onde a sua agenda guarda as reservas. Por isso, as duas funções marcadas como **sua agenda** são o ponto que você troca pelo que já tem. Elas supõem uma API HTTP pública da agenda. A função não alcança rede privada nem `localhost`.
+
+```js
+const PAYMENTS = 'https://payments.worker.myinfrastructure.click'
+const SINAL_CENTAVOS = 3000 // R$ 30,00, fixo no servidor
+const ref = reservaId =&gt; `sinal-${reservaId}`
+
+async function payments(ctx, path, init = {}) {
+    const res = await fetch(PAYMENTS + path, {
+        ...init,
+        headers: {
+            authorization: `Bearer ${ctx.env.PAYMENTS_SECRET_KEY}`,
+            'content-type': 'application/json',
+        },
+    })
+    return { status: res.status, body: await res.json().catch(() =&gt; null) }
+}
+
+// ---------- sua agenda (troque pelo que você já tem) ----------
+async function buscarReserva(ctx, reservaId) {
+    const res = await fetch(`${ctx.env.AGENDA_URL}/reservas/${encodeURIComponent(reservaId)}`, {
+        headers: { 'x-agenda-key': ctx.env.AGENDA_KEY },
+    })
+    return res.ok ? res.json() : null // esperado: { id, email, aula, status }
+}
+
+// Precisa ser idempotente: pode ser chamada mais de uma vez para a mesma reserva.
+async function confirmarReserva(ctx, reservaId, cobrancaId) {
+    await fetch(`${ctx.env.AGENDA_URL}/reservas/${encodeURIComponent(reservaId)}/confirmar`, {
+        method: 'POST',
+        headers: { 'x-agenda-key': ctx.env.AGENDA_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ cobrancaId }),
+    })
+}
+// ---------------------------------------------------------------
+
+async function pagar(ctx, reservaId) {
+    const reserva = await buscarReserva(ctx, reservaId)
+    if (!reserva) return Response.json({ error: 'Reserva não encontrada.' }, { status: 404 })
+    if (reserva.status === 'confirmada') return Response.json({ status: 'paid' })
+
+    // A mesma externalReference devolve a mesma cobrança: clicar duas vezes não gera dois Pix.
+    const { status, body: c } = await payments(ctx, '/charges', {
+        method: 'POST',
+        body: JSON.stringify({
+            method: 'pix',
+            amountCents: SINAL_CENTAVOS,
+            externalReference: ref(reserva.id),
+            payer: { email: reserva.email },
+            expiresInMinutes: 30,
+            description: `Sinal da aula ${reserva.aula}`,
+            metadata: { reservaId: reserva.id },
+        }),
+    })
+    if (status !== 200 &amp;&amp; status !== 201) {
+        // 422: o projeto ainda não tem conta para cobrar, ou o provedor recusou.
+        return Response.json({ error: 'Não foi possível gerar o Pix.', detalhe: c?.error }, { status: 502 })
+    }
+
+    if (c.status === 'paid') await confirmarReserva(ctx, reserva.id, c.id)
+    if (c.status !== 'pending') return Response.json({ status: c.status })
+
+    return Response.json({
+        cobrancaId: c.id,
+        status: c.status,
+        pix: c.pix, // { qrCode, qrCodeBase64, expiresAt }
+    })
+}
+
+async function consultar(ctx, reservaId, cobrancaId) {
+    const { status, body: c } = await payments(ctx, `/charges/${encodeURIComponent(cobrancaId)}`)
+    // A cobrança tem de ser desta reserva. Senão, responde como se não existisse.
+    if (status !== 200 || c.externalReference !== ref(reservaId)) {
+        return Response.json({ error: 'Cobrança não encontrada.' }, { status: 404 })
+    }
+    if (c.status === 'paid') await confirmarReserva(ctx, reservaId, c.id)
+    return Response.json({ status: c.status }) // só o status, nada do pagador
+}
+
+// Rede de segurança: confirma o que foi pago mesmo sem a página aberta.
+async function conferir(ctx) {
+    const { status, body } = await payments(ctx, '/charges?status=paid')
+    if (status !== 200) return Response.json({ ok: false }, { status: 502 })
+    let confirmadas = 0
+    for (const c of body.items) {
+        if (!c.externalReference?.startsWith('sinal-')) continue
+        await confirmarReserva(ctx, c.externalReference.slice('sinal-'.length), c.id)
+        confirmadas++
+    }
+    return Response.json({ ok: true, confirmadas })
+}
+
+export default async (req, ctx) =&gt; {
+    const { acao, reservaId, cobrancaId } = ctx.body ?? {}
+    if (acao === 'pagar' &amp;&amp; reservaId) return pagar(ctx, String(reservaId))
+    if (acao === 'status' &amp;&amp; reservaId &amp;&amp; cobrancaId) return consultar(ctx, String(reservaId), String(cobrancaId))
+    return conferir(ctx) // chamada do agendamento (sem "acao")
+}
+```
+
+Algumas decisões por trás do código:
+
+- **Só uma função.** Sem plano, o Functions permite 1 função publicada. O agendamento cai no ramo `conferir` porque não manda `acao`. `/fn/sinal` é pública, mas esse ramo é inofensivo: ele só confirma o que o Payments diz que está pago.
+- **`conferir` lê só a primeira página** de `GET /charges?status=paid`, que traz as mais novas primeiro. A documentação não detalha os parâmetros de paginação. Como roda a cada 5 minutos, isso basta para o volume de um estúdio. Cada execução tem até 100 requisições de saída e 10 s.
+
+## Na página de agendamento
+
+```js
+const FN = 'https://functions.manager.myinfrastructure.click/fn/sinal'
+const chamar = body =&gt;
+    fetch(FN, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        .then(r =&gt; r.json())
+
+async function pagarSinal(reservaId) {
+    const r = await chamar({ acao: 'pagar', reservaId })
+    if (r.error) return mostrarErro(r.error)
+    if (r.status === 'paid') return mostrarConfirmada()
+    if (r.status !== 'pending') return mostrarErro('Este Pix venceu. Faça a reserva de novo.')
+
+    // A imagem vem em base64. Ajuste o tipo se o provedor mandar outro formato.
+    document.querySelector('#qr').src = `data:image/png;base64,${r.pix.qrCodeBase64}`
+    document.querySelector('#copia-e-cola').value = r.pix.qrCode
+
+    const timer = setInterval(async () =&gt; {
+        const s = await chamar({ acao: 'status', reservaId, cobrancaId: r.cobrancaId })
+        if (s.status === 'pending') return
+        clearInterval(timer)
+        s.status === 'paid' ? mostrarConfirmada() : mostrarErro('O Pix venceu sem pagamento.')
+    }, 5000)
+}
+```
+
+**Atenção ao CORS:** o navegador só consegue ler a resposta de `/fn/sinal` se a página estiver em `https://&lt;algo&gt;.myinfrastructure.click`, o que inclui `&lt;projeto&gt;.myhoster.click` do Hoster. Num **domínio próprio** isso não funciona. Nesse caso, a página chama o seu backend, e o backend chama `/fn/sinal`, já que entre servidores o CORS não se aplica.
+
+## Regras para a sua agenda
+
+- **Não libere a vaga no exato vencimento do Pix.** Um pagamento feito no último segundo ainda é registrado até 2 minutos depois do vencimento. Libere com alguma folga, por exemplo 35 minutos após criar a reserva com `expiresInMinutes: 30`.
+- Se mesmo assim um sinal for pago depois de a vaga ter sido liberada e ocupada, devolva com `POST /charges/:id/refund`. A devolução é sempre do valor inteiro.
+- Um Pix vencido não pode ser gerado de novo para a mesma reserva, porque a mesma `externalReference` devolve a cobrança vencida. Para uma nova tentativa, crie uma nova reserva.
+- `confirmarReserva` precisa ser idempotente: a página e o agendamento podem chamá-la para a mesma reserva.
+
+## O que fazer no painel
+
+**Payments:**
+
+1. Crie ou abra o projeto do estúdio e copie a **`secretKey` (`psk_…`)** na aba Painel do projeto. Ela vai só para a variável da função, nunca para o site.
+2. Conecte um gateway que cobre Pix. A cobrança avulsa usa a **Stripe** do projeto, se houver, ou senão o **Mercado Pago**.
+3. Teste primeiro com a chave de teste. Ela responde a tudo com sucesso, mas não cobra de verdade.
+4. Antes de abrir para os alunos, confira se o projeto já está pronto e em produção:
+   ```bash
+   curl https://payments.worker.myinfrastructure.click/charges/readiness \
+     -H "authorization: Bearer psk_…"
+   ```
+   O esperado é `isReady: true` e `isTest: false`. Se não for, `reason` diz o que falta.
+
+**Functions:**
+
+1. Crie a função **`sinal`** com o código acima.
+2. **Ligue o acesso à internet da função.** Toda função nasce sem rede, e sem ela o `fetch` ao Payments e à agenda falha. Isso é uma concessão de segurança: a função passa a alcançar a internet pública.
+3. Crie as variáveis da função:
+   - `PAYMENTS_SECRET_KEY` = `psk_…`, marcada como **secreta**
+   - `AGENDA_URL` = endereço público da API da sua agenda
+   - `AGENDA_KEY` = chave que a sua agenda exige, marcada como **secreta**
+4. Crie um agendamento para a função `sinal` com cron `*/5 * * * *`, que é o intervalo mínimo permitido.
+5. Faça um teste ponta a ponta com a chave de teste do gateway. Depois troque o gateway para produção e confira o `readiness` de novo.</div>
+<h2>Resposta 3, 04/12/2026, 17:44</h2>
+<div class="t">Fica assim: o **servidor** cria a cobrança Pix de R$ 30 no Payments, a página mostra o QR, e a reserva só é confirmada quando o **servidor** lê `GET /charges/:id` e vê `status === "paid"`. Nunca porque a página disse que pagou.
+
+Como a documentação do Functions veio junto, escrevi o lado do servidor como funções dele. Se a sua agenda já tem um backend próprio, as chamadas `fetch` são as mesmas e você pode colocá-las lá.
+
+## 1. Função `sinal`: cria o Pix e confere o pagamento
+
+A `secretKey` (`psk_`) do Payments fica numa variável secreta da função e nunca vai ao navegador. O valor de R$ 30 é fixo no servidor: o navegador não escolhe quanto paga.
+
+```js
+// Função "sinal" no Infrastructure Functions
+const PAYMENTS = 'https://payments.worker.myinfrastructure.click'
+const SINAL_CENTAVOS = 3000 // R$ 30,00, definido aqui e nunca vindo do navegador
+
+const json = (body, status = 200) =&gt; Response.json(body, { status })
+
+// Avisa a SUA agenda. Ela precisa ter um endpoint que aceite isso (ver seção 4).
+async function avisarAgenda(ctx, acao, reservaId, chargeId) {
+    const res = await fetch(ctx.env.AGENDA_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ segredo: ctx.env.AGENDA_SEGREDO, acao, reservaId, chargeId }),
+    })
+    if (!res.ok) throw new Error(`Agenda respondeu ${res.status}`)
+}
+
+export default async (req, ctx) =&gt; {
+    if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405)
+
+    const { acao, reservaId, email, chargeId } = ctx.body ?? {}
+    const headers = {
+        authorization: `Bearer ${ctx.env.PAYMENTS_SECRET_KEY}`,
+        'content-type': 'application/json',
+    }
+
+    // 1) Gera o Pix do sinal
+    if (acao === 'criar') {
+        if (typeof reservaId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(reservaId)) {
+            return json({ error: 'Reserva inválida.' }, 400)
+        }
+        if (typeof email !== 'string' || !email.includes('@')) {
+            return json({ error: 'Informe o seu e-mail.' }, 400)
+        }
+
+        const res = await fetch(`${PAYMENTS}/charges`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+                method: 'pix',
+                amountCents: SINAL_CENTAVOS,
+                // Mesma reserva, mesma cobrança: clicar duas vezes não gera dois Pix.
+                externalReference: `sinal-${reservaId}`,
+                payer: { email },
+                description: 'Sinal da aula de pilates',
+                expiresInMinutes: 30,
+                metadata: { reservaId },
+            }),
+        })
+        const cobranca = await res.json().catch(() =&gt; null)
+
+        if (!res.ok) {
+            const msg = cobranca?.error?.message ?? 'Não foi possível gerar o Pix agora.'
+            return json({ error: msg }, res.status === 422 ? 422 : 502)
+        }
+        if (cobranca.status === 'expired' || cobranca.status === 'canceled') {
+            return json({ error: 'O prazo do Pix desta reserva acabou. Escolha a aula de novo.' }, 410)
+        }
+
+        return json({
+            chargeId: cobranca.id,
+            status: cobranca.status,
+            pix: cobranca.pix, // { qrCode, qrCodeBase64, expiresAt }
+            expiresAt: cobranca.expiresAt,
+            isTest: cobranca.isTest,
+        })
+    }
+
+    // 2) Confere se foi pago (a página chama isto a cada poucos segundos)
+    if (acao === 'conferir') {
+        if (typeof chargeId !== 'string' || !chargeId) return json({ error: 'Cobrança inválida.' }, 400)
+
+        const res = await fetch(`${PAYMENTS}/charges/${encodeURIComponent(chargeId)}`, { headers })
+        if (res.status === 404) return json({ error: 'Cobrança não encontrada.' }, 404)
+        if (!res.ok) return json({ error: 'Não foi possível conferir agora.' }, 502)
+
+        const cobranca = await res.json()
+        const reserva = cobranca.metadata?.reservaId
+
+        // A confirmação nasce desta leitura feita no servidor, e de nada mais.
+        if (cobranca.status === 'paid' &amp;&amp; reserva) {
+            await avisarAgenda(ctx, 'confirmar', reserva, cobranca.id)
+        }
+        if ((cobranca.status === 'expired' || cobranca.status === 'canceled') &amp;&amp; reserva) {
+            await avisarAgenda(ctx, 'liberar', reserva, cobranca.id)
+        }
+
+        return json({ status: cobranca.status, reservaId: reserva })
+    }
+
+    return json({ error: 'Ação desconhecida.' }, 400)
+}
+```
+
+## 2. Função `sinal-conciliar`: a garantia quando o aluno fecha a aba
+
+Se o aluno paga e fecha a página, ninguém chama `conferir`. Por isso uma função agendada a cada 5 minutos confirma o que foi pago e libera a vaga do que expirou. Ela só lê cobranças, então usa uma **chave de leitura `pmr_`** em vez da `psk_`.
+
+```js
+// Função "sinal-conciliar", agendada com cron */5 * * * *
+const PAYMENTS = 'https://payments.worker.myinfrastructure.click'
+const JANELA_MS = 3 * 60 * 60 * 1000 // olha as últimas 3 horas
+
+async function avisarAgenda(ctx, acao, reservaId, chargeId) {
+    const res = await fetch(ctx.env.AGENDA_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ segredo: ctx.env.AGENDA_SEGREDO, acao, reservaId, chargeId }),
+    })
+    return res.ok
+}
+
+async function listar(ctx, status) {
+    const res = await fetch(`${PAYMENTS}/charges?status=${status}`, {
+        headers: { authorization: `Bearer ${ctx.env.PAYMENTS_READ_KEY}` },
+    })
+    if (!res.ok) throw new Error(`Payments respondeu ${res.status}`)
+    const { items } = await res.json()
+    return items ?? [] // a primeira página, mais novas primeiro: suficiente a cada 5 min
+}
+
+export default async (req, ctx) =&gt; {
+    const agora = Date.now()
+    let confirmadas = 0
+    let liberadas = 0
+
+    for (const c of await listar(ctx, 'paid')) {
+        if (!c.metadata?.reservaId || agora - Date.parse(c.paidAt) &gt; JANELA_MS) continue
+        if (await avisarAgenda(ctx, 'confirmar', c.metadata.reservaId, c.id)) confirmadas++
+    }
+    for (const c of await listar(ctx, 'expired')) {
+        if (!c.metadata?.reservaId || agora - Date.parse(c.expiresAt) &gt; JANELA_MS) continue
+        if (await avisarAgenda(ctx, 'liberar', c.metadata.reservaId, c.id)) liberadas++
+    }
+
+    return { confirmadas, liberadas }
+}
+```
+
+## 3. Na página da agenda
+
+```js
+const FN = 'https://functions.manager.myinfrastructure.click/fn/sinal'
+
+async function chamar(body) {
+    const res = await fetch(FN, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+    })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error)
+    return data
+}
+
+export async function pagarSinal(reservaId, email, ui) {
+    const { chargeId, pix, isTest } = await chamar({ acao: 'criar', reservaId, email })
+
+    const img = pix.qrCodeBase64.startsWith('data:')
+        ? pix.qrCodeBase64
+        : `data:image/png;base64,${pix.qrCodeBase64}`
+    ui.mostrarPix({ img, copiaECola: pix.qrCode, expiraEm: pix.expiresAt, teste: isTest })
+
+    const timer = setInterval(async () =&gt; {
+        try {
+            const { status } = await chamar({ acao: 'conferir', chargeId })
+            if (status === 'paid') { clearInterval(timer); ui.reservaConfirmada() }
+            if (status === 'expired' || status === 'canceled') { clearInterval(timer); ui.pixExpirou() }
+        } catch { /* tenta de novo no próximo ciclo */ }
+    }, 5000)
+}
+```
+
+A página só **exibe** o resultado. Quem confirma a reserva é o servidor, depois de ler o Payments.
+
+## 4. O que a sua agenda precisa aceitar
+
+As duas funções chamam `AGENDA_URL` com `{ segredo, acao, reservaId, chargeId }`. Esse endpoint precisa fazer quatro coisas:
+
+- **Recusar** a chamada se `segredo` não for o combinado.
+- **Ao criar a reserva:** guardá-la como *aguardando sinal* e segurar a vaga por 30 minutos, o prazo do Pix.
+- **`confirmar`:** marcar a reserva como confirmada. Precisa ser **idempotente**, porque `conferir` e o cron podem avisar a mesma reserva mais de uma vez.
+- **`liberar`:** devolver a vaga, se a reserva ainda estiver aguardando.
+
+**Caso de borda:** um Pix pago no último segundo ainda entra até 2 minutos depois do vencimento. Se a vaga já tiver sido liberada e ocupada por outra pessoa, devolva o sinal com `POST /charges/:id/refund`, sempre pelo servidor e com a `psk_`. A devolução é sempre do valor inteiro.
+
+## O que fazer nos painéis
+
+**Payments**
+1. **Projeto:** use um existente ou crie um. A `secretKey` (`psk_…`) é a que vai para a função `sinal`.
+2. **Conta para cobrar Pix:** conecte o Stripe do projeto (conta no Brasil com Pix habilitado) ou o Mercado Pago. Se houver os dois, vale o Stripe.
+3. **Prontidão:** confira com `GET /charges/readiness`. Precisa vir `isReady: true`; se não vier, `reason` diz o que falta.
+4. **Ambiente:** com chave de teste nada é cobrado de verdade (`isTest: true` na resposta). Antes de abrir para os alunos, troque para produção.
+5. **Chave de leitura:** em Configurações → Chaves de leitura, crie uma chamada "conciliar sinal". A `pmr_…` aparece **uma vez só**; copie na hora.
+6. **Webhooks de saída (`charge.paid`):** não são necessários. Eles exigem o plano Scale e só poupam a pergunta; a leitura de `GET /charges/:id` já é a verdade.
+
+**Functions**
+1. **Funções:** publique `sinal` e `sinal-conciliar`. Sem plano, a conta só mantém **1 função**; duas exigem pelo menos o Starter. A alternativa é rodar a conciliação no backend da agenda.
+2. **Internet:** ligue nas duas. Elas nascem sem rede, e sem ela o `fetch` ao Payments falha. Isso libera a internet pública para essas funções.
+3. **Variáveis**, marcando como secretas as que são chaves:
+   - `sinal`: `PAYMENTS_SECRET_KEY` (secreta), `AGENDA_URL`, `AGENDA_SEGREDO` (secreta)
+   - `sinal-conciliar`: `PAYMENTS_READ_KEY` (secreta), `AGENDA_URL`, `AGENDA_SEGREDO` (secreta)
+4. **Agendamento:** agende `sinal-conciliar` com `*/5 * * * *`. Esse é o intervalo mínimo permitido.
+
+**Atenção à origem da página:** o navegador só lê a resposta de `/fn/sinal` se a agenda estiver em `*.myinfrastructure.click` ou `*.myhoster.click`. Num domínio próprio, a página precisa chamar o backend da agenda, e o backend chama a função.</div></body></html>

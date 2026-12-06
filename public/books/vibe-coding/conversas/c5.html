@@ -1,0 +1,3251 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Capítulos 9 a 15: a função do estúdio · Vibe Coding</title><style>body{max-width:760px;margin:40px auto;padding:0 20px;font:15px/1.6 Montserrat,system-ui,sans-serif;color:#11181C;background:#fff}h1{font-size:26px;font-weight:800}h2{font-size:19px;font-weight:700;margin-top:48px;border-top:1px solid #DFE3E6;padding-top:24px}h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#687076}.t{white-space:pre-wrap;word-wrap:break-word}a{color:#11181C}</style></head><body><p><a href="/books/vibe-coding/kit">Voltar ao kit de Vibe Coding</a></p><h1>Capítulos 9 a 15: a função do estúdio</h1>
+<div class="t">Modelo: claude-opus-5-5. Onde: Claude API (Messages), sem instrução de sistema, effort medium. Data: 04/12/2026.</div>
+<h2>Turno 1, 04/12/2026, 18:00</h2>
+<h3>O pedido</h3>
+<div class="t">[Aqui foi colada a documentação functions.txt, inteira, como estava no site do serviço naquele dia.]
+
+[Aqui foi colada a documentação storage.txt, inteira, como estava no site do serviço naquele dia.]
+
+[Aqui foi colada a documentação payments.txt, inteira, como estava no site do serviço naquele dia.]
+
+Acima estão as documentações do Functions, do Storage e do Payments do Infrastructure. Meu agendamento do Estúdio Alma Pilates vai ficar no Hoster, em alma-pilates-livro.myhoster.click, e os alunos entram com o login do Infrastructure Auth (código no e-mail). Já tenho a aplicação do Auth, a instância do Storage e a conta do Functions, todos no plano grátis, que permite uma função só.
+
+Escreva essa única função, chamada "alma", que a página chama com uma "acao" no corpo:
+- "vagas": sem login. Devolve, para as próximas duas semanas, quantas vagas estão ocupadas em cada aula. Nunca nomes nem telefones.
+- "minhas": com login. As reservas do próprio aluno.
+- "reservar": com login. Recebe a aula, o nome e o WhatsApp. Confere as regras no servidor e guarda a reserva como pendente por 15 minutos, enquanto o aluno paga o sinal.
+- "pagar": com login. Cria o Pix de R$ 30 do sinal da reserva dele, pelo Payments.
+- "confirmar": com login. Confere no Payments se o Pix foi pago e só então confirma a reserva.
+- "cancelar": com login. Cancela uma reserva dele; se faltar mais de 12 horas para a aula e o sinal foi pago, devolve o sinal.
+- "estudio": só para mim, a dona. Lista todas as reservas de um dia, com nome e WhatsApp.
+
+As regras: aulas de 50 minutos, começando em hora cheia; segunda a sexta a primeira às 7h e a última às 19h; sábado das 8h às 11h; domingo fechado; 3 alunos por aula; reservas só para as próximas duas semanas e até 2 horas antes; sempre no horário de Brasília.
+
+Escreva o código inteiro, sem dependências, e me diga as variáveis que eu preciso criar na função.</div>
+<h3>A resposta</h3>
+<div class="t">Abaixo está a função completa, em JavaScript, sem dependências. Depois dela vêm as variáveis, o que configurar e quatro decisões que você precisa conferir.
+
+## O código: `alma`
+
+```js
+// Estúdio Alma Pilates: função "alma" (Infrastructure Functions)
+// A página chama POST /fn/alma com JSON: { acao, token?, ...campos }
+// Precisa da rede ligada: PUT /functions/alma/network {"enabled":true}
+
+const AUTH = 'https://auth.worker.myinfrastructure.click'
+const STORAGE = 'https://storage.manager.myinfrastructure.click'
+const PAYMENTS = 'https://payments.worker.myinfrastructure.click'
+const COLECAO = 'reservas'
+
+const MIN = 60_000
+const HORA = 60 * MIN
+const DIA = 24 * HORA
+const FUSO = -3 * HORA // Brasília: UTC−3 o ano todo (sem horário de verão desde 2019)
+
+const CAPACIDADE = 3
+const JANELA = 14 * DIA
+const ANTECEDENCIA = 2 * HORA
+const SEGURA_VAGA = 15 * MIN
+const PRAZO_DEVOLUCAO = 12 * HORA
+const SINAL_CENTAVOS = 3000
+const MAX_PENDENTES = 2 // reservas esperando pagamento ao mesmo tempo, por aluno
+
+const faixa = (de, ate) =&gt; Array.from({ length: ate - de + 1 }, (_, i) =&gt; de + i)
+// Hora de INÍCIO das aulas, por dia da semana (0 = domingo).
+const HORARIOS = {
+    0: [],
+    1: faixa(7, 19), 2: faixa(7, 19), 3: faixa(7, 19), 4: faixa(7, 19), 5: faixa(7, 19),
+    6: faixa(8, 10), // sábado: 8h, 9h e 10h (a última termina 10h50). Veja a nota 1
+}
+
+const REQUERIDAS = ['AUTH_SECRET_KEY', 'AUTH_APPLICATION_ID', 'STORAGE_API_KEY', 'PAYMENTS_SECRET_KEY', 'DONA_EMAIL']
+
+class Falha extends Error {
+    constructor(status, mensagem) { super(mensagem); this.status = status }
+}
+const falha = (status, mensagem) =&gt; { throw new Falha(status, mensagem) }
+
+// ───────────────────────── entrada ─────────────────────────
+
+export default async (req, ctx) =&gt; {
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204 })
+    if (req.method !== 'POST') return Response.json({ error: 'Use POST com JSON no corpo.' }, { status: 405 })
+
+    const env = ctx.env || {}
+    const b = ctx.body &amp;&amp; typeof ctx.body === 'object' ? ctx.body : {}
+    const agora = Date.now()
+
+    try {
+        const faltando = REQUERIDAS.filter(k =&gt; !env[k])
+        if (faltando.length) falha(500, `Configuração incompleta: ${faltando.join(', ')}.`)
+
+        if (b.acao === 'vagas') return Response.json(await vagas(env, agora))
+
+        const aluno = await sessao(env, b.token)
+        if (!aluno) falha(401, 'Faça login.')
+
+        switch (b.acao) {
+            case 'minhas': return Response.json(await minhas(env, aluno, agora))
+            case 'reservar': return Response.json(await reservar(env, aluno, b, agora))
+            case 'pagar': return Response.json(await pagar(env, aluno, b, agora))
+            case 'confirmar': return Response.json(await confirmar(env, aluno, b, agora))
+            case 'cancelar': return Response.json(await cancelar(env, aluno, b, agora))
+            case 'estudio': return Response.json(await estudio(env, aluno, b, agora))
+            default: falha(400, 'Ação desconhecida.')
+        }
+    } catch (e) {
+        if (e instanceof Falha) return Response.json({ error: e.message }, { status: e.status })
+        console.log('erro inesperado:', e?.message || String(e))
+        return Response.json({ error: 'Erro inesperado. Tente de novo.' }, { status: 500 })
+    }
+}
+
+// ───────────────────────── ações ─────────────────────────
+
+// Público: só contagens, nunca nome nem telefone.
+async function vagas(env, agora) {
+    const aulas = aulasDaJanela(agora)
+    const ativas = (await listar(env, { inicio: { $gte: agora } })).filter(r =&gt; ativa(r, agora))
+    const ocupadas = {}
+    for (const r of ativas) ocupadas[r.aula] = (ocupadas[r.aula] || 0) + 1
+    return {
+        fuso: 'America/Sao_Paulo',
+        capacidade: CAPACIDADE,
+        aulas: aulas.map(a =&gt; {
+            const n = Math.min(ocupadas[a.aula] || 0, CAPACIDADE)
+            return {
+                aula: a.aula,
+                ocupadas: n,
+                livres: CAPACIDADE - n,
+                aberta: a.inicio - agora &gt;= ANTECEDENCIA &amp;&amp; n &lt; CAPACIDADE,
+            }
+        }),
+    }
+}
+
+async function minhas(env, aluno, agora) {
+    let lista = await listar(env, { alunoId: { $eq: aluno.id } })
+    // Quem pagou o Pix e fechou a página: confere agora.
+    let conferidas = 0
+    for (let i = 0; i &lt; lista.length &amp;&amp; conferidas &lt; 10; i++) {
+        if (lista[i].status === 'pendente' &amp;&amp; lista[i].cobrancaId) {
+            lista[i] = await sincronizar(env, lista[i], agora)
+            conferidas++
+        }
+    }
+    lista.sort((a, b) =&gt; a.inicio - b.inicio)
+    return { reservas: lista.map(r =&gt; publica(r, agora)) }
+}
+
+async function reservar(env, aluno, b, agora) {
+    const aula = typeof b.aula === 'string' ? b.aula : ''
+    const inicio = inicioDaAula(aula)
+    if (!inicio) falha(400, 'Aula inexistente. Use o formato AAAA-MM-DDTHH:00, num horário do estúdio.')
+    if (inicio - agora &lt; ANTECEDENCIA) falha(422, 'As reservas fecham 2 horas antes da aula.')
+    if (inicio - agora &gt; JANELA) falha(422, 'Só dá para reservar aulas das próximas duas semanas.')
+
+    const nome = String(b.nome || '').trim().replace(/\s+/g, ' ')
+    if (nome.length &lt; 2 || nome.length &gt; 80) falha(400, 'Informe o seu nome.')
+    let whatsapp = String(b.whatsapp || '').replace(/\D/g, '')
+    if (whatsapp.length === 10 || whatsapp.length === 11) whatsapp = '55' + whatsapp
+    if (!/^55\d{10,11}$/.test(whatsapp)) falha(400, 'WhatsApp inválido: informe DDD e número.')
+
+    const doAluno = await listar(env, { alunoId: { $eq: aluno.id } })
+    const mesma = doAluno.find(r =&gt; r.aula === aula &amp;&amp; ativa(r, agora))
+    if (mesma) return { reserva: publica(mesma, agora), jaExistia: true }
+    const esperando = doAluno.filter(r =&gt; r.status === 'pendente' &amp;&amp; r.expiraEm &gt; agora).length
+    if (esperando &gt;= MAX_PENDENTES) falha(429, 'Pague ou cancele as reservas pendentes antes de fazer outra.')
+
+    // Reserva vencida cujo Pix foi pago: resolve antes de contar as vagas.
+    const daAula = await listar(env, { aula: { $eq: aula } })
+    for (let i = 0; i &lt; daAula.length; i++) {
+        const r = daAula[i]
+        if (r.status === 'pendente' &amp;&amp; r.cobrancaId &amp;&amp; r.expiraEm &lt;= agora) daAula[i] = await sincronizar(env, r, agora)
+    }
+    if (daAula.filter(r =&gt; ativa(r, agora)).length &gt;= CAPACIDADE) falha(409, 'Esta aula está lotada.')
+
+    const nova = await salvar(env, {
+        id: crypto.randomUUID(), aula, inicio,
+        alunoId: aluno.id, alunoEmail: aluno.email || '', nome, whatsapp,
+        status: 'pendente', sinal: 'nenhum', cobrancaId: '', motivo: '',
+        expiraEm: agora + SEGURA_VAGA, criadoEm: agora,
+    })
+
+    // O Storage não tem transação. Por isso a função grava primeiro e reconta depois:
+    // se duas pessoas pegaram a 3ª vaga ao mesmo tempo, a que gravou por último desiste.
+    const fila = (await listar(env, { aula: { $eq: aula } })).filter(r =&gt; ativa(r, agora)).sort(ordem)
+    if (!fila.slice(0, CAPACIDADE).some(r =&gt; r.id === nova.id)) {
+        await salvar(env, { ...nova, status: 'cancelada', motivo: 'lotou' })
+        falha(409, 'Esta aula acabou de lotar.')
+    }
+    return { reserva: publica(nova, agora), pagarAte: new Date(nova.expiraEm).toISOString() }
+}
+
+async function pagar(env, aluno, b, agora) {
+    const r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status === 'confirmada') return { reserva: publica(r, agora), pago: true }
+    if (r.status !== 'pendente') falha(409, 'Esta reserva não está mais esperando pagamento.')
+
+    if (r.cobrancaId) {
+        const c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+        if (c.ok &amp;&amp; c.data?.status === 'pending') {
+            return { reserva: publica(r, agora), pix: c.data.pix, pixExpiraEm: c.data.expiresAt }
+        }
+        const s = await sincronizar(env, r, agora)
+        return { reserva: publica(s, agora), pago: s.status === 'confirmada' }
+    }
+
+    if (r.expiraEm &lt;= agora) falha(409, 'O tempo para pagar acabou. Faça a reserva de novo.')
+    if (!aluno.email) falha(400, 'Sua conta não tem e-mail, e o Pix precisa de um.')
+
+    const minutos = Math.min(15, Math.max(5, Math.ceil((r.expiraEm - agora) / MIN)))
+    const c = await payments(env, 'POST', '/charges', {
+        method: 'pix',
+        amountCents: SINAL_CENTAVOS,
+        externalReference: `alma-${r.id}`, // mesma referência = mesma cobrança, nunca duas
+        payer: { email: aluno.email },
+        expiresInMinutes: minutos,
+        description: `Sinal da aula de ${rotulo(r.aula)}, Estúdio Alma Pilates`,
+        metadata: { reservaId: r.id },
+    })
+    if (!c.ok || !c.data?.id) {
+        console.log('Payments recusou o Pix:', c.status, JSON.stringify(c.data))
+        falha(502, 'Não foi possível gerar o Pix agora. Tente de novo em instantes.')
+    }
+
+    // A vaga fica segura enquanto o Pix pode ser pago (o Payments aceita até 2 min após vencer).
+    const venc = Date.parse(c.data.expiresAt || c.data.pix?.expiresAt || '')
+    const atualizada = await salvar(env, {
+        ...r,
+        cobrancaId: c.data.id,
+        sinal: 'pendente',
+        expiraEm: Number.isFinite(venc) ? Math.max(r.expiraEm, venc + 2 * MIN) : r.expiraEm,
+    })
+    return { reserva: publica(atualizada, agora), pix: c.data.pix, pixExpiraEm: c.data.expiresAt }
+}
+
+async function confirmar(env, aluno, b, agora) {
+    let r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status === 'pendente' &amp;&amp; r.cobrancaId) r = await sincronizar(env, r, agora)
+    return { reserva: publica(r, agora), confirmada: r.status === 'confirmada' }
+}
+
+async function cancelar(env, aluno, b, agora) {
+    const r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status !== 'pendente' &amp;&amp; r.status !== 'confirmada') falha(409, 'Esta reserva já não está ativa.')
+    if (r.inicio &lt;= agora) falha(409, 'A aula já começou.')
+
+    let sinal = r.sinal
+    if (r.cobrancaId) {
+        let c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+        if (!c.ok) falha(502, 'Não consegui consultar o pagamento. A reserva continua de pé; tente de novo.')
+        if (c.data.status === 'pending') {
+            await payments(env, 'POST', `/charges/${r.cobrancaId}/cancel`)
+            c = await payments(env, 'GET', `/charges/${r.cobrancaId}`) // pode ter sido pago nesse meio-tempo
+            if (!c.ok) falha(502, 'Não consegui consultar o pagamento. A reserva continua de pé; tente de novo.')
+        }
+        if (c.data.status === 'paid') {
+            if (r.inicio - agora &gt; PRAZO_DEVOLUCAO) {
+                const d = await payments(env, 'POST', `/charges/${r.cobrancaId}/refund`)
+                if (!d.ok) falha(502, 'Não consegui devolver o sinal agora. A reserva continua de pé; tente de novo.')
+                sinal = 'devolvido'
+            } else {
+                sinal = 'retido' // menos de 12 h: o sinal fica com o estúdio
+            }
+        } else if (c.data.status === 'refunded') {
+            sinal = 'devolvido'
+        } else {
+            sinal = 'nenhum'
+        }
+    }
+
+    const cancelada = await salvar(env, { ...r, status: 'cancelada', sinal, motivo: 'aluno' })
+    return { reserva: publica(cancelada, agora), sinalDevolvido: sinal === 'devolvido', sinalRetido: sinal === 'retido' }
+}
+
+// Só a dona: todas as reservas de um dia, com nome e WhatsApp.
+async function estudio(env, aluno, b, agora) {
+    const dona = String(env.DONA_EMAIL).trim().toLowerCase()
+    if (!aluno.email || aluno.email.toLowerCase() !== dona) falha(403, 'Só a dona do estúdio vê esta lista.')
+    const dia = typeof b.dia === 'string' ? b.dia : ''
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) falha(400, 'Informe o dia no formato AAAA-MM-DD.')
+
+    const lista = await listar(env, { aula: { $like: `${dia}T` } })
+    let conferidas = 0
+    for (let i = 0; i &lt; lista.length &amp;&amp; conferidas &lt; 15; i++) {
+        if (lista[i].status === 'pendente' &amp;&amp; lista[i].cobrancaId) {
+            lista[i] = await sincronizar(env, lista[i], agora)
+            conferidas++
+        }
+    }
+    lista.sort((a, b) =&gt; a.inicio - b.inicio || ordem(a, b))
+    return {
+        dia,
+        reservas: lista.map(r =&gt; ({ ...publica(r, agora), email: r.alunoEmail })),
+    }
+}
+
+// ───────────────────── pagamento → reserva ─────────────────────
+
+// Pergunta ao Payments como está o Pix e leva a reserva ao estado certo.
+async function sincronizar(env, r, agora) {
+    if (r.status !== 'pendente' || !r.cobrancaId) return r
+    const c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+    if (!c.ok || !c.data) return r // Payments fora do ar: tenta na próxima
+
+    switch (c.data.status) {
+        case 'paid': {
+            if (r.expiraEm &gt; agora &amp;&amp; r.inicio &gt; agora) {
+                return salvar(env, { ...r, status: 'confirmada', sinal: 'pago' })
+            }
+            // Pago, mas a reserva já tinha vencido: só confirma se a vaga ainda existe.
+            const outras = (await listar(env, { aula: { $eq: r.aula } }))
+                .filter(o =&gt; o.id !== r.id &amp;&amp; ativa(o, agora))
+            if (r.inicio &gt; agora &amp;&amp; outras.length &lt; CAPACIDADE) {
+                return salvar(env, { ...r, status: 'confirmada', sinal: 'pago' })
+            }
+            const d = await payments(env, 'POST', `/charges/${r.cobrancaId}/refund`)
+            if (!d.ok &amp;&amp; d.status !== 409) return r
+            return salvar(env, { ...r, status: 'cancelada', sinal: 'devolvido', motivo: 'lotou' })
+        }
+        case 'refunded':
+            return salvar(env, { ...r, status: 'cancelada', sinal: 'devolvido' })
+        case 'expired':
+        case 'canceled':
+            return salvar(env, { ...r, status: 'expirada', sinal: 'nenhum' })
+        default:
+            return r // ainda pendente
+    }
+}
+
+// ───────────────────────── serviços ─────────────────────────
+
+async function sessao(env, token) {
+    if (typeof token !== 'string' || !token) return null
+    try {
+        const res = await fetch(`${AUTH}/auth/session`, {
+            headers: { authorization: `Bearer ${token}`, 'x-api-key': env.AUTH_SECRET_KEY },
+        })
+        if (!res.ok) return null
+        const s = await res.json()
+        // Confere `user` (token inválido volta 200 sem user) e a aplicação dele.
+        if (!s?.user?.id || s.user.applicationId !== env.AUTH_APPLICATION_ID) return null
+        return { id: String(s.user.id), email: String(s.user.email || '') }
+    } catch {
+        falha(502, 'O login não respondeu. Tente de novo.')
+    }
+}
+
+async function listar(env, where) {
+    const itens = []
+    let offset = 0
+    for (let volta = 0; volta &lt; 20; volta++) {
+        const q = `?where=${encodeURIComponent(JSON.stringify(where))}&amp;limit=200&amp;offset=${offset}`
+        const res = await fetch(`${STORAGE}/collection/${COLECAO}${q}`, {
+            headers: { 'x-api-key': env.STORAGE_API_KEY },
+        })
+        if (res.status === 404) return itens // coleção ainda não existe: nenhuma reserva
+        if (!res.ok) falha(502, 'O banco de reservas não respondeu. Tente de novo.')
+        const { items = [], page } = await res.json()
+        itens.push(...items.map(normalizar))
+        if (!page?.hasMore || !items.length) break
+        offset += items.length
+    }
+    return itens
+}
+
+// Grava o registro inteiro, sempre com os mesmos campos e tipos: no Storage,
+// o primeiro insert define o tipo de cada coluna para sempre.
+async function salvar(env, r) {
+    const registro = normalizar({ ...r, atualizadoEm: Date.now() })
+    const res = await fetch(`${STORAGE}/collection/${COLECAO}`, {
+        method: 'POST',
+        headers: { 'x-api-key': env.STORAGE_API_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify(registro),
+    })
+    if (!res.ok) falha(502, 'Não consegui gravar a reserva. Tente de novo.')
+    return registro
+}
+
+async function payments(env, method, caminho, corpo) {
+    try {
+        const res = await fetch(PAYMENTS + caminho, {
+            method,
+            headers: {
+                authorization: `Bearer ${env.PAYMENTS_SECRET_KEY}`,
+                ...(corpo ? { 'content-type': 'application/json' } : {}),
+            },
+            body: corpo ? JSON.stringify(corpo) : undefined,
+        })
+        return { ok: res.ok, status: res.status, data: await res.json().catch(() =&gt; null) }
+    } catch {
+        return { ok: false, status: 0, data: null }
+    }
+}
+
+// ───────────────────────── apoio ─────────────────────────
+
+async function minhaReserva(env, aluno, id) {
+    if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) falha(400, 'Informe a reserva.')
+    const [r] = await listar(env, { id: { $eq: id } })
+    if (!r || r.alunoId !== aluno.id) falha(404, 'Reserva não encontrada.') // de outro aluno = inexistente
+    return r
+}
+
+function normalizar(r) {
+    return {
+        id: String(r.id),
+        aula: String(r.aula || ''),
+        inicio: Number(r.inicio) || 0,
+        alunoId: String(r.alunoId || ''),
+        alunoEmail: String(r.alunoEmail || ''),
+        nome: String(r.nome || ''),
+        whatsapp: String(r.whatsapp || ''),
+        status: String(r.status || 'pendente'), // pendente | confirmada | cancelada | expirada
+        sinal: String(r.sinal || 'nenhum'),     // nenhum | pendente | pago | devolvido | retido
+        cobrancaId: String(r.cobrancaId || ''),
+        motivo: String(r.motivo || ''),
+        expiraEm: Number(r.expiraEm) || 0,
+        criadoEm: Number(r.criadoEm) || 0,
+        atualizadoEm: Number(r.atualizadoEm) || 0,
+    }
+}
+
+const ativa = (r, agora) =&gt; r.status === 'confirmada' || (r.status === 'pendente' &amp;&amp; r.expiraEm &gt; agora)
+const ordem = (a, b) =&gt; a.criadoEm - b.criadoEm || (a.id &lt; b.id ? -1 : a.id &gt; b.id ? 1 : 0)
+
+function publica(r, agora) {
+    return {
+        id: r.id,
+        aula: r.aula,
+        status: r.status === 'pendente' &amp;&amp; r.expiraEm &lt;= agora ? 'expirada' : r.status,
+        sinal: r.sinal,
+        nome: r.nome,
+        whatsapp: r.whatsapp,
+        pagarAte: r.status === 'pendente' ? new Date(r.expiraEm).toISOString() : null,
+    }
+}
+
+const dois = n =&gt; String(n).padStart(2, '0')
+
+function inicioDaAula(aula) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):00$/.exec(aula)
+    if (!m) return null
+    const [ano, mes, dia, hora] = m.slice(1).map(Number)
+    const meiaNoite = Date.UTC(ano, mes - 1, dia)
+    const d = new Date(meiaNoite)
+    if (d.getUTCFullYear() !== ano || d.getUTCMonth() !== mes - 1 || d.getUTCDate() !== dia) return null
+    if (!HORARIOS[d.getUTCDay()].includes(hora)) return null
+    return meiaNoite + hora * HORA - FUSO // 07:00 em Brasília = 10:00 UTC
+}
+
+function aulasDaJanela(agora) {
+    const hoje = new Date(agora + FUSO)
+    const base = Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate())
+    const aulas = []
+    for (let i = 0; i &lt;= 15; i++) {
+        const meiaNoite = base + i * DIA
+        const d = new Date(meiaNoite)
+        for (const hora of HORARIOS[d.getUTCDay()]) {
+            const inicio = meiaNoite + hora * HORA - FUSO
+            if (inicio &lt;= agora || inicio - agora &gt; JANELA) continue
+            const aula = `${d.getUTCFullYear()}-${dois(d.getUTCMonth() + 1)}-${dois(d.getUTCDate())}T${dois(hora)}:00`
+            aulas.push({ aula, inicio })
+        }
+    }
+    return aulas
+}
+
+function rotulo(aula) {
+    const [, mes, dia, hora] = /^\d{4}-(\d{2})-(\d{2})T(\d{2})/.exec(aula)
+    return `${dia}/${mes} às ${Number(hora)}h`
+}
+```
+
+## As variáveis da função
+
+| Variável | Valor | Secreta |
+|---|---|---|
+| `AUTH_SECRET_KEY` | a chave secreta `ak_…` da sua aplicação do Auth | sim |
+| `AUTH_APPLICATION_ID` | o id dessa aplicação | não |
+| `STORAGE_API_KEY` | a `stk_…` da sua instância do Storage | sim |
+| `PAYMENTS_SECRET_KEY` | a `psk_…` do projeto do Payments | sim |
+| `DONA_EMAIL` | o e-mail com que você entra no Auth | não |
+
+```bash
+curl -X PUT https://functions.manager.myinfrastructure.click/functions/alma/env \
+  -H "x-api-key: fk_…" -H "content-type: application/json" \
+  -d '{"chave":"STORAGE_API_KEY","valor":"stk_…","secreto":true}'
+# repita para as outras quatro (secreto só nas três chaves)
+```
+
+## Configuração além das variáveis
+
+1. **Ligue a rede da função.** Ela nasce sem internet e precisa falar com o Auth, o Storage e o Payments:
+   ```bash
+   curl -X PUT https://functions.manager.myinfrastructure.click/functions/alma/network \
+     -H "x-api-key: fk_…" -H "content-type: application/json" -d '{"enabled": true}'
+   ```
+   Isso é uma concessão de segurança. Não há lista de destinos permitidos: o código passa a alcançar qualquer endereço público. As três chaves ficam só em `ctx.env` e nunca chegam à página.
+2. **Payments.** Você citou Auth, Storage e Functions, mas o Pix exige também um projeto no Payments com Stripe ou Mercado Pago conectado. A `psk_` dele é a `PAYMENTS_SECRET_KEY`. Antes de abrir para os alunos, confira se o projeto já consegue cobrar:
+   ```bash
+   curl https://payments.worker.myinfrastructure.click/charges/readiness \
+     -H "authorization: Bearer psk_…"
+   ```
+   Veja também se `isTest` está `false`. Com chave de teste, o Pix "funciona" mas não cobra de verdade.
+3. **A página** manda o token do Auth **no corpo**, nunca em `Authorization`, porque esse header não chega à função:
+   ```js
+   const r = await fetch('https://functions.manager.myinfrastructure.click/fn/alma', {
+       method: 'POST',
+       headers: { 'content-type': 'application/json' },
+       body: JSON.stringify({ acao: 'reservar', token, aula: '2026-11-10T07:00', nome, whatsapp }),
+   })
+   ```
+   Os campos de cada ação:
+   - `vagas`: nada.
+   - `reservar`: `aula`, `nome` e `whatsapp`.
+   - `pagar`, `confirmar` e `cancelar`: `reserva` (o id).
+   - `estudio`: `dia` (`AAAA-MM-DD`).
+
+   Enquanto o QR do Pix estiver na tela, chame `confirmar` a cada 5 segundos, mais ou menos. Mostre nome e WhatsApp com `textContent`, nunca com `innerHTML`.
+4. Em outras regiões, mudanças de variável e de rede levam **até 60 s** para valer.
+
+## Pontos para você conferir
+
+1. **Sábado.** Li "das 8h às 11h" como horário de funcionamento: aulas às 8h, 9h e 10h. Se a última aula deve *começar* às 11h, troque para `6: faixa(8, 11)`.
+2. **Duas pessoas na última vaga ao mesmo tempo.** O Storage não tem transação nem "grava se não existir". A função grava a reserva e reconta em seguida, e quem ficou além da 3ª posição desiste sozinho. Isso resolve o caso real. Ainda sobra uma janela teórica de milissegundos, aceitável para um estúdio, mas não é uma garantia absoluta.
+3. **Pix pago com a página fechada.** A reserva só vira `confirmada` quando alguém pergunta ao Payments. Isso acontece em `confirmar`, em `minhas`, na sua tela `estudio` e quando outra pessoa tenta a mesma aula. A vaga fica segura enquanto o Pix pode ser pago. Se alguém pagar e a vaga já tiver sido tomada (caso raro), a função devolve o sinal automaticamente.
+4. **Duas suposições sobre o Storage, a testar uma vez antes de abrir.**
+   - A documentação mostra o "gravar com o mesmo `id` atualiza" só no SDK. Estou supondo que o `POST /collection/reservas` da API faz o mesmo. Teste: reserve e depois cancele, e veja se aparece **um** registro, e não dois.
+   - Estou supondo que listar uma coleção que ainda não existe responde `404`, e trato isso como "nenhuma reserva".
+
+Outras regras que acrescentei:
+
+- O mesmo aluno não reserva duas vezes a mesma aula.
+- No máximo 2 reservas esperando pagamento por aluno, para ninguém travar vagas.
+- Não dá para cancelar uma aula que já começou.
+- Cancelando com 12 horas ou menos de antecedência, o sinal fica marcado como `retido`.
+
+Mais duas observações:
+
+- **Domínio.** O CORS funciona porque a página está em `*.myhoster.click`. Se um dia você usar domínio próprio, o navegador deixa de ler as respostas da função.
+- **LGPD.** Os nomes e os WhatsApps dos alunos ficam guardados na sua instância do Storage.</div>
+<h2>Turno 2, 04/12/2026, 18:35</h2>
+<h3>O pedido</h3>
+<div class="t">Publiquei a função e testei com o gateway do Mercado Pago em modo de teste. Uma coisa me assustou: ninguém pagou o Pix, ele se aprovou sozinho uns 10 segundos depois, e a função confirmou a reserva.
+
+Entendi que é o modo de teste do gateway. Mas quero ter certeza de que, quando eu abrir para os alunos, nenhuma reserva seja confirmada por uma cobrança de teste, nem se eu esquecer o gateway em teste. Enquanto eu estiver testando, preciso que continue funcionando.
+
+Corrija só isso, sem mudar mais nada. Me devolva o arquivo inteiro e diga o que eu faço no painel.</div>
+<h3>A resposta</h3>
+<div class="t">Coloquei uma trava com prazo. Fora do período de testes, a função só aceita como sinal uma cobrança que o Payments marque com `isTest: false`. O período de testes é uma variável com data. Se você esquecer de apagá-la, ele termina sozinho no fim daquele dia.
+
+## O arquivo inteiro
+
+```js
+// Estúdio Alma Pilates: função "alma" (Infrastructure Functions)
+// A página chama POST /fn/alma com JSON: { acao, token?, ...campos }
+// Precisa da rede ligada: PUT /functions/alma/network {"enabled":true}
+
+const AUTH = 'https://auth.worker.myinfrastructure.click'
+const STORAGE = 'https://storage.manager.myinfrastructure.click'
+const PAYMENTS = 'https://payments.worker.myinfrastructure.click'
+const COLECAO = 'reservas'
+
+const MIN = 60_000
+const HORA = 60 * MIN
+const DIA = 24 * HORA
+const FUSO = -3 * HORA // Brasília: UTC−3 o ano todo (sem horário de verão desde 2019)
+
+const CAPACIDADE = 3
+const JANELA = 14 * DIA
+const ANTECEDENCIA = 2 * HORA
+const SEGURA_VAGA = 15 * MIN
+const PRAZO_DEVOLUCAO = 12 * HORA
+const SINAL_CENTAVOS = 3000
+const MAX_PENDENTES = 2 // reservas esperando pagamento ao mesmo tempo, por aluno
+
+const faixa = (de, ate) =&gt; Array.from({ length: ate - de + 1 }, (_, i) =&gt; de + i)
+// Hora de INÍCIO das aulas, por dia da semana (0 = domingo).
+const HORARIOS = {
+    0: [],
+    1: faixa(7, 19), 2: faixa(7, 19), 3: faixa(7, 19), 4: faixa(7, 19), 5: faixa(7, 19),
+    6: faixa(8, 10), // sábado: 8h, 9h e 10h (a última termina 10h50). Veja a nota 1
+}
+
+const REQUERIDAS = ['AUTH_SECRET_KEY', 'AUTH_APPLICATION_ID', 'STORAGE_API_KEY', 'PAYMENTS_SECRET_KEY', 'DONA_EMAIL']
+
+class Falha extends Error {
+    constructor(status, mensagem) { super(mensagem); this.status = status }
+}
+const falha = (status, mensagem) =&gt; { throw new Falha(status, mensagem) }
+
+// ───────────────────────── entrada ─────────────────────────
+
+export default async (req, ctx) =&gt; {
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204 })
+    if (req.method !== 'POST') return Response.json({ error: 'Use POST com JSON no corpo.' }, { status: 405 })
+
+    const env = ctx.env || {}
+    const b = ctx.body &amp;&amp; typeof ctx.body === 'object' ? ctx.body : {}
+    const agora = Date.now()
+
+    try {
+        const faltando = REQUERIDAS.filter(k =&gt; !env[k])
+        if (faltando.length) falha(500, `Configuração incompleta: ${faltando.join(', ')}.`)
+
+        if (b.acao === 'vagas') return Response.json(await vagas(env, agora))
+
+        const aluno = await sessao(env, b.token)
+        if (!aluno) falha(401, 'Faça login.')
+
+        switch (b.acao) {
+            case 'minhas': return Response.json(await minhas(env, aluno, agora))
+            case 'reservar': return Response.json(await reservar(env, aluno, b, agora))
+            case 'pagar': return Response.json(await pagar(env, aluno, b, agora))
+            case 'confirmar': return Response.json(await confirmar(env, aluno, b, agora))
+            case 'cancelar': return Response.json(await cancelar(env, aluno, b, agora))
+            case 'estudio': return Response.json(await estudio(env, aluno, b, agora))
+            default: falha(400, 'Ação desconhecida.')
+        }
+    } catch (e) {
+        if (e instanceof Falha) return Response.json({ error: e.message }, { status: e.status })
+        console.log('erro inesperado:', e?.message || String(e))
+        return Response.json({ error: 'Erro inesperado. Tente de novo.' }, { status: 500 })
+    }
+}
+
+// ───────────────────────── ações ─────────────────────────
+
+// Público: só contagens, nunca nome nem telefone.
+async function vagas(env, agora) {
+    const aulas = aulasDaJanela(agora)
+    const ativas = (await listar(env, { inicio: { $gte: agora } })).filter(r =&gt; ativa(r, agora))
+    const ocupadas = {}
+    for (const r of ativas) ocupadas[r.aula] = (ocupadas[r.aula] || 0) + 1
+    return {
+        fuso: 'America/Sao_Paulo',
+        capacidade: CAPACIDADE,
+        aulas: aulas.map(a =&gt; {
+            const n = Math.min(ocupadas[a.aula] || 0, CAPACIDADE)
+            return {
+                aula: a.aula,
+                ocupadas: n,
+                livres: CAPACIDADE - n,
+                aberta: a.inicio - agora &gt;= ANTECEDENCIA &amp;&amp; n &lt; CAPACIDADE,
+            }
+        }),
+    }
+}
+
+async function minhas(env, aluno, agora) {
+    let lista = await listar(env, { alunoId: { $eq: aluno.id } })
+    // Quem pagou o Pix e fechou a página: confere agora.
+    let conferidas = 0
+    for (let i = 0; i &lt; lista.length &amp;&amp; conferidas &lt; 10; i++) {
+        if (lista[i].status === 'pendente' &amp;&amp; lista[i].cobrancaId) {
+            lista[i] = await sincronizar(env, lista[i], agora)
+            conferidas++
+        }
+    }
+    lista.sort((a, b) =&gt; a.inicio - b.inicio)
+    return { reservas: lista.map(r =&gt; publica(r, agora)) }
+}
+
+async function reservar(env, aluno, b, agora) {
+    const aula = typeof b.aula === 'string' ? b.aula : ''
+    const inicio = inicioDaAula(aula)
+    if (!inicio) falha(400, 'Aula inexistente. Use o formato AAAA-MM-DDTHH:00, num horário do estúdio.')
+    if (inicio - agora &lt; ANTECEDENCIA) falha(422, 'As reservas fecham 2 horas antes da aula.')
+    if (inicio - agora &gt; JANELA) falha(422, 'Só dá para reservar aulas das próximas duas semanas.')
+
+    const nome = String(b.nome || '').trim().replace(/\s+/g, ' ')
+    if (nome.length &lt; 2 || nome.length &gt; 80) falha(400, 'Informe o seu nome.')
+    let whatsapp = String(b.whatsapp || '').replace(/\D/g, '')
+    if (whatsapp.length === 10 || whatsapp.length === 11) whatsapp = '55' + whatsapp
+    if (!/^55\d{10,11}$/.test(whatsapp)) falha(400, 'WhatsApp inválido: informe DDD e número.')
+
+    const doAluno = await listar(env, { alunoId: { $eq: aluno.id } })
+    const mesma = doAluno.find(r =&gt; r.aula === aula &amp;&amp; ativa(r, agora))
+    if (mesma) return { reserva: publica(mesma, agora), jaExistia: true }
+    const esperando = doAluno.filter(r =&gt; r.status === 'pendente' &amp;&amp; r.expiraEm &gt; agora).length
+    if (esperando &gt;= MAX_PENDENTES) falha(429, 'Pague ou cancele as reservas pendentes antes de fazer outra.')
+
+    // Reserva vencida cujo Pix foi pago: resolve antes de contar as vagas.
+    const daAula = await listar(env, { aula: { $eq: aula } })
+    for (let i = 0; i &lt; daAula.length; i++) {
+        const r = daAula[i]
+        if (r.status === 'pendente' &amp;&amp; r.cobrancaId &amp;&amp; r.expiraEm &lt;= agora) daAula[i] = await sincronizar(env, r, agora)
+    }
+    if (daAula.filter(r =&gt; ativa(r, agora)).length &gt;= CAPACIDADE) falha(409, 'Esta aula está lotada.')
+
+    const nova = await salvar(env, {
+        id: crypto.randomUUID(), aula, inicio,
+        alunoId: aluno.id, alunoEmail: aluno.email || '', nome, whatsapp,
+        status: 'pendente', sinal: 'nenhum', cobrancaId: '', motivo: '',
+        expiraEm: agora + SEGURA_VAGA, criadoEm: agora,
+    })
+
+    // O Storage não tem transação. Por isso a função grava primeiro e reconta depois:
+    // se duas pessoas pegaram a 3ª vaga ao mesmo tempo, a que gravou por último desiste.
+    const fila = (await listar(env, { aula: { $eq: aula } })).filter(r =&gt; ativa(r, agora)).sort(ordem)
+    if (!fila.slice(0, CAPACIDADE).some(r =&gt; r.id === nova.id)) {
+        await salvar(env, { ...nova, status: 'cancelada', motivo: 'lotou' })
+        falha(409, 'Esta aula acabou de lotar.')
+    }
+    return { reserva: publica(nova, agora), pagarAte: new Date(nova.expiraEm).toISOString() }
+}
+
+async function pagar(env, aluno, b, agora) {
+    const r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status === 'confirmada') return { reserva: publica(r, agora), pago: true }
+    if (r.status !== 'pendente') falha(409, 'Esta reserva não está mais esperando pagamento.')
+
+    if (r.cobrancaId) {
+        const c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+        if (c.ok &amp;&amp; c.data?.status === 'pending') {
+            if (cobrancaAceita(env, c.data, agora)) {
+                return { reserva: publica(r, agora), pix: c.data.pix, pixExpiraEm: c.data.expiresAt }
+            }
+            // Pix de teste fora do período de testes: não é oferecido ao aluno.
+            await payments(env, 'POST', `/charges/${r.cobrancaId}/cancel`)
+        }
+        const s = await sincronizar(env, r, agora)
+        return { reserva: publica(s, agora), pago: s.status === 'confirmada' }
+    }
+
+    if (r.expiraEm &lt;= agora) falha(409, 'O tempo para pagar acabou. Faça a reserva de novo.')
+    if (!aluno.email) falha(400, 'Sua conta não tem e-mail, e o Pix precisa de um.')
+
+    // Fora do período de testes, só gera Pix se o Payments disser que a cobrança é real.
+    // A conferência vem ANTES de criar, para não gastar a externalReference desta reserva.
+    if (!testeLiberado(env, agora)) {
+        const p = await payments(env, 'GET', '/charges/readiness')
+        if (!p.ok || p.data?.isTest !== false) {
+            console.log('Payments sem cobrança real:', p.status, JSON.stringify(p.data))
+            falha(503, 'O pagamento está indisponível agora. Avise o estúdio.')
+        }
+    }
+
+    const minutos = Math.min(15, Math.max(5, Math.ceil((r.expiraEm - agora) / MIN)))
+    const c = await payments(env, 'POST', '/charges', {
+        method: 'pix',
+        amountCents: SINAL_CENTAVOS,
+        externalReference: `alma-${r.id}`, // mesma referência = mesma cobrança, nunca duas
+        payer: { email: aluno.email },
+        expiresInMinutes: minutos,
+        description: `Sinal da aula de ${rotulo(r.aula)}, Estúdio Alma Pilates`,
+        metadata: { reservaId: r.id },
+    })
+    if (!c.ok || !c.data?.id) {
+        console.log('Payments recusou o Pix:', c.status, JSON.stringify(c.data))
+        falha(502, 'Não foi possível gerar o Pix agora. Tente de novo em instantes.')
+    }
+    if (!cobrancaAceita(env, c.data, agora)) {
+        // O gateway mudou para teste entre a conferência e a criação.
+        await payments(env, 'POST', `/charges/${c.data.id}/cancel`)
+        console.log('Pix de teste recusado fora do período de testes:', c.data.id)
+        falha(503, 'O pagamento está indisponível agora. Avise o estúdio.')
+    }
+
+    // A vaga fica segura enquanto o Pix pode ser pago (o Payments aceita até 2 min após vencer).
+    const venc = Date.parse(c.data.expiresAt || c.data.pix?.expiresAt || '')
+    const atualizada = await salvar(env, {
+        ...r,
+        cobrancaId: c.data.id,
+        sinal: 'pendente',
+        expiraEm: Number.isFinite(venc) ? Math.max(r.expiraEm, venc + 2 * MIN) : r.expiraEm,
+    })
+    return { reserva: publica(atualizada, agora), pix: c.data.pix, pixExpiraEm: c.data.expiresAt }
+}
+
+async function confirmar(env, aluno, b, agora) {
+    let r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status === 'pendente' &amp;&amp; r.cobrancaId) r = await sincronizar(env, r, agora)
+    return { reserva: publica(r, agora), confirmada: r.status === 'confirmada' }
+}
+
+async function cancelar(env, aluno, b, agora) {
+    const r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status !== 'pendente' &amp;&amp; r.status !== 'confirmada') falha(409, 'Esta reserva já não está ativa.')
+    if (r.inicio &lt;= agora) falha(409, 'A aula já começou.')
+
+    let sinal = r.sinal
+    if (r.cobrancaId) {
+        let c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+        if (!c.ok) falha(502, 'Não consegui consultar o pagamento. A reserva continua de pé; tente de novo.')
+        if (c.data.status === 'pending') {
+            await payments(env, 'POST', `/charges/${r.cobrancaId}/cancel`)
+            c = await payments(env, 'GET', `/charges/${r.cobrancaId}`) // pode ter sido pago nesse meio-tempo
+            if (!c.ok) falha(502, 'Não consegui consultar o pagamento. A reserva continua de pé; tente de novo.')
+        }
+        if (c.data.status === 'paid') {
+            if (r.inicio - agora &gt; PRAZO_DEVOLUCAO) {
+                const d = await payments(env, 'POST', `/charges/${r.cobrancaId}/refund`)
+                if (!d.ok) falha(502, 'Não consegui devolver o sinal agora. A reserva continua de pé; tente de novo.')
+                sinal = 'devolvido'
+            } else {
+                sinal = 'retido' // menos de 12 h: o sinal fica com o estúdio
+            }
+        } else if (c.data.status === 'refunded') {
+            sinal = 'devolvido'
+        } else {
+            sinal = 'nenhum'
+        }
+    }
+
+    const cancelada = await salvar(env, { ...r, status: 'cancelada', sinal, motivo: 'aluno' })
+    return { reserva: publica(cancelada, agora), sinalDevolvido: sinal === 'devolvido', sinalRetido: sinal === 'retido' }
+}
+
+// Só a dona: todas as reservas de um dia, com nome e WhatsApp.
+async function estudio(env, aluno, b, agora) {
+    const dona = String(env.DONA_EMAIL).trim().toLowerCase()
+    if (!aluno.email || aluno.email.toLowerCase() !== dona) falha(403, 'Só a dona do estúdio vê esta lista.')
+    const dia = typeof b.dia === 'string' ? b.dia : ''
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) falha(400, 'Informe o dia no formato AAAA-MM-DD.')
+
+    const lista = await listar(env, { aula: { $like: `${dia}T` } })
+    let conferidas = 0
+    for (let i = 0; i &lt; lista.length &amp;&amp; conferidas &lt; 15; i++) {
+        if (lista[i].status === 'pendente' &amp;&amp; lista[i].cobrancaId) {
+            lista[i] = await sincronizar(env, lista[i], agora)
+            conferidas++
+        }
+    }
+    lista.sort((a, b) =&gt; a.inicio - b.inicio || ordem(a, b))
+    return {
+        dia,
+        reservas: lista.map(r =&gt; ({ ...publica(r, agora), email: r.alunoEmail })),
+    }
+}
+
+// ───────────────────── pagamento → reserva ─────────────────────
+
+// Período de testes: até o fim (horário de Brasília) do dia em ACEITAR_TESTE_ATE (AAAA-MM-DD).
+// Sem a variável, com valor inválido ou depois da data, cobrança de teste não vale.
+function testeLiberado(env, agora) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(env.ACEITAR_TESTE_ATE || '').trim())
+    if (!m) return false
+    const [ano, mes, dia] = m.slice(1).map(Number)
+    return agora &lt; Date.UTC(ano, mes - 1, dia + 1) - FUSO
+}
+
+// Vale como sinal: cobrança que o Payments marca como real, ou qualquer uma no período de testes.
+const cobrancaAceita = (env, c, agora) =&gt; c?.isTest === false || testeLiberado(env, agora)
+
+// Pergunta ao Payments como está o Pix e leva a reserva ao estado certo.
+async function sincronizar(env, r, agora) {
+    if (r.status !== 'pendente' || !r.cobrancaId) return r
+    const c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+    if (!c.ok || !c.data) return r // Payments fora do ar: tenta na próxima
+
+    switch (c.data.status) {
+        case 'paid': {
+            if (c.data.isTest === true &amp;&amp; !testeLiberado(env, agora)) {
+                // Pix de teste fora do período de testes: não é dinheiro, não confirma.
+                console.log('cobrança de teste recusada:', r.cobrancaId)
+                return salvar(env, { ...r, status: 'cancelada', sinal: 'nenhum', motivo: 'teste' })
+            }
+            if (c.data.isTest !== true &amp;&amp; c.data.isTest !== false) {
+                // Sem saber se é real, não confirma nem cancela: espera a próxima conferência.
+                console.log('cobrança sem isTest, não confirmo:', r.cobrancaId)
+                return r
+            }
+            const sinalPago = c.data.isTest ? 'teste' : 'pago'
+            if (r.expiraEm &gt; agora &amp;&amp; r.inicio &gt; agora) {
+                return salvar(env, { ...r, status: 'confirmada', sinal: sinalPago })
+            }
+            // Pago, mas a reserva já tinha vencido: só confirma se a vaga ainda existe.
+            const outras = (await listar(env, { aula: { $eq: r.aula } }))
+                .filter(o =&gt; o.id !== r.id &amp;&amp; ativa(o, agora))
+            if (r.inicio &gt; agora &amp;&amp; outras.length &lt; CAPACIDADE) {
+                return salvar(env, { ...r, status: 'confirmada', sinal: sinalPago })
+            }
+            const d = await payments(env, 'POST', `/charges/${r.cobrancaId}/refund`)
+            if (!d.ok &amp;&amp; d.status !== 409) return r
+            return salvar(env, { ...r, status: 'cancelada', sinal: 'devolvido', motivo: 'lotou' })
+        }
+        case 'refunded':
+            return salvar(env, { ...r, status: 'cancelada', sinal: 'devolvido' })
+        case 'expired':
+        case 'canceled':
+            return salvar(env, { ...r, status: 'expirada', sinal: 'nenhum' })
+        default:
+            return r // ainda pendente
+    }
+}
+
+// ───────────────────────── serviços ─────────────────────────
+
+async function sessao(env, token) {
+    if (typeof token !== 'string' || !token) return null
+    try {
+        const res = await fetch(`${AUTH}/auth/session`, {
+            headers: { authorization: `Bearer ${token}`, 'x-api-key': env.AUTH_SECRET_KEY },
+        })
+        if (!res.ok) return null
+        const s = await res.json()
+        // Confere `user` (token inválido volta 200 sem user) e a aplicação dele.
+        if (!s?.user?.id || s.user.applicationId !== env.AUTH_APPLICATION_ID) return null
+        return { id: String(s.user.id), email: String(s.user.email || '') }
+    } catch {
+        falha(502, 'O login não respondeu. Tente de novo.')
+    }
+}
+
+async function listar(env, where) {
+    const itens = []
+    let offset = 0
+    for (let volta = 0; volta &lt; 20; volta++) {
+        const q = `?where=${encodeURIComponent(JSON.stringify(where))}&amp;limit=200&amp;offset=${offset}`
+        const res = await fetch(`${STORAGE}/collection/${COLECAO}${q}`, {
+            headers: { 'x-api-key': env.STORAGE_API_KEY },
+        })
+        if (res.status === 404) return itens // coleção ainda não existe: nenhuma reserva
+        if (!res.ok) falha(502, 'O banco de reservas não respondeu. Tente de novo.')
+        const { items = [], page } = await res.json()
+        itens.push(...items.map(normalizar))
+        if (!page?.hasMore || !items.length) break
+        offset += items.length
+    }
+    return itens
+}
+
+// Grava o registro inteiro, sempre com os mesmos campos e tipos: no Storage,
+// o primeiro insert define o tipo de cada coluna para sempre.
+async function salvar(env, r) {
+    const registro = normalizar({ ...r, atualizadoEm: Date.now() })
+    const res = await fetch(`${STORAGE}/collection/${COLECAO}`, {
+        method: 'POST',
+        headers: { 'x-api-key': env.STORAGE_API_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify(registro),
+    })
+    if (!res.ok) falha(502, 'Não consegui gravar a reserva. Tente de novo.')
+    return registro
+}
+
+async function payments(env, method, caminho, corpo) {
+    try {
+        const res = await fetch(PAYMENTS + caminho, {
+            method,
+            headers: {
+                authorization: `Bearer ${env.PAYMENTS_SECRET_KEY}`,
+                ...(corpo ? { 'content-type': 'application/json' } : {}),
+            },
+            body: corpo ? JSON.stringify(corpo) : undefined,
+        })
+        return { ok: res.ok, status: res.status, data: await res.json().catch(() =&gt; null) }
+    } catch {
+        return { ok: false, status: 0, data: null }
+    }
+}
+
+// ───────────────────────── apoio ─────────────────────────
+
+async function minhaReserva(env, aluno, id) {
+    if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) falha(400, 'Informe a reserva.')
+    const [r] = await listar(env, { id: { $eq: id } })
+    if (!r || r.alunoId !== aluno.id) falha(404, 'Reserva não encontrada.') // de outro aluno = inexistente
+    return r
+}
+
+function normalizar(r) {
+    return {
+        id: String(r.id),
+        aula: String(r.aula || ''),
+        inicio: Number(r.inicio) || 0,
+        alunoId: String(r.alunoId || ''),
+        alunoEmail: String(r.alunoEmail || ''),
+        nome: String(r.nome || ''),
+        whatsapp: String(r.whatsapp || ''),
+        status: String(r.status || 'pendente'), // pendente | confirmada | cancelada | expirada
+        sinal: String(r.sinal || 'nenhum'),     // nenhum | pendente | pago | teste | devolvido | retido
+        cobrancaId: String(r.cobrancaId || ''),
+        motivo: String(r.motivo || ''),
+        expiraEm: Number(r.expiraEm) || 0,
+        criadoEm: Number(r.criadoEm) || 0,
+        atualizadoEm: Number(r.atualizadoEm) || 0,
+    }
+}
+
+const ativa = (r, agora) =&gt; r.status === 'confirmada' || (r.status === 'pendente' &amp;&amp; r.expiraEm &gt; agora)
+const ordem = (a, b) =&gt; a.criadoEm - b.criadoEm || (a.id &lt; b.id ? -1 : a.id &gt; b.id ? 1 : 0)
+
+function publica(r, agora) {
+    return {
+        id: r.id,
+        aula: r.aula,
+        status: r.status === 'pendente' &amp;&amp; r.expiraEm &lt;= agora ? 'expirada' : r.status,
+        sinal: r.sinal,
+        nome: r.nome,
+        whatsapp: r.whatsapp,
+        pagarAte: r.status === 'pendente' ? new Date(r.expiraEm).toISOString() : null,
+    }
+}
+
+const dois = n =&gt; String(n).padStart(2, '0')
+
+function inicioDaAula(aula) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):00$/.exec(aula)
+    if (!m) return null
+    const [ano, mes, dia, hora] = m.slice(1).map(Number)
+    const meiaNoite = Date.UTC(ano, mes - 1, dia)
+    const d = new Date(meiaNoite)
+    if (d.getUTCFullYear() !== ano || d.getUTCMonth() !== mes - 1 || d.getUTCDate() !== dia) return null
+    if (!HORARIOS[d.getUTCDay()].includes(hora)) return null
+    return meiaNoite + hora * HORA - FUSO // 07:00 em Brasília = 10:00 UTC
+}
+
+function aulasDaJanela(agora) {
+    const hoje = new Date(agora + FUSO)
+    const base = Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate())
+    const aulas = []
+    for (let i = 0; i &lt;= 15; i++) {
+        const meiaNoite = base + i * DIA
+        const d = new Date(meiaNoite)
+        for (const hora of HORARIOS[d.getUTCDay()]) {
+            const inicio = meiaNoite + hora * HORA - FUSO
+            if (inicio &lt;= agora || inicio - agora &gt; JANELA) continue
+            const aula = `${d.getUTCFullYear()}-${dois(d.getUTCMonth() + 1)}-${dois(d.getUTCDate())}T${dois(hora)}:00`
+            aulas.push({ aula, inicio })
+        }
+    }
+    return aulas
+}
+
+function rotulo(aula) {
+    const [, mes, dia, hora] = /^\d{4}-(\d{2})-(\d{2})T(\d{2})/.exec(aula)
+    return `${dia}/${mes} às ${Number(hora)}h`
+}
+```
+
+## O que mudou
+
+**Fora do período de testes:**
+- **Antes de gerar o Pix:** `pagar` pergunta ao Payments (`/charges/readiness`) se a cobrança será real. Se não for, nenhum Pix é gerado e o aluno vê "pagamento indisponível, avise o estúdio". A reserva continua guardada até o prazo de 15 minutos. Como nenhuma cobrança foi criada, o aluno consegue pagar normalmente depois que você corrigir o gateway.
+- **Pix de teste pago:** não confirma nada. A reserva é cancelada com `motivo: 'teste'`.
+- **Pix de teste ainda aberto:** é cancelado, e o aluno não chega a vê-lo.
+- **Resposta sem o campo `isTest`:** a função não confirma, por segurança. A reserva fica esperando a próxima conferência.
+
+**Durante o período de testes:** tudo funciona como hoje. A diferença é que a reserva confirmada por um Pix de teste fica marcada com `sinal: 'teste'` em vez de `'pago'`, o que permite reconhecê-la na tela `estudio`.
+
+## O que fazer no painel
+
+**Agora, para continuar testando:** no painel do Functions, abra a função `alma` e crie a variável:
+
+| Variável | Valor | Secreta |
+|---|---|---|
+| `ACEITAR_TESTE_ATE` | a data do último dia de testes, por exemplo `2026-11-20` | não |
+
+Ela vale até 23h59 desse dia, horário de Brasília. Use uma data próxima: se você esquecer, é ela que fecha a porta. Em outras regiões, a mudança leva até 60 s para valer.
+
+**Para abrir aos alunos:**
+1. **No Payments:** troque o gateway do Mercado Pago para as credenciais de produção. Use **Testar conexão** para confirmar que o ambiente é produção.
+2. **Confira a prontidão:** `GET /charges/readiness` precisa responder `isReady: true` e `isTest: false`. Se `isTest` vier `true`, a função vai recusar todos os Pix, o que é seguro, mas ninguém consegue pagar.
+3. **No Functions:** apague a variável `ACEITAR_TESTE_ATE`.
+4. **Limpe as reservas de teste.** As que já foram confirmadas durante os testes continuam ocupando vaga, porque a trava só age em reservas pendentes. Abra a tela `estudio` nos dias em que você testou. Para cada reserva com `sinal: 'teste'`, entre com a conta que a fez e use `cancelar`.
+5. **Faça um Pix real de R$ 30** numa aula, confirme que a reserva vira `confirmada` com `sinal: 'pago'` e depois cancele para receber a devolução.</div>
+<h2>Turno 3, 04/12/2026, 18:58</h2>
+<h3>O pedido</h3>
+<div class="t">[Aqui foi colada a documentação messages.txt, inteira, como estava no site do serviço naquele dia.]
+
+Acima está a documentação do Messages do Infrastructure. Quero que a aluna receba um e-mail quando a reserva dela for confirmada: o dia e a hora da aula, o endereço do estúdio (Rua das Acácias, 120, Pinheiros, São Paulo) e a regra do cancelamento. Se o sinal for devolvido num cancelamento, ela recebe outro e-mail dizendo isso.
+
+O remetente é "Alma Pilates &lt;reservas@alma.ciromaciel.click&gt;". O domínio já está cadastrado no Messages; a chave msk_ vai numa variável secreta MESSAGES_SECRET_KEY.
+
+Um e-mail que falha não pode desfazer a reserva nem o pagamento, e a mesma confirmação nunca pode chegar duas vezes. Não mude mais nada. Me devolva o arquivo inteiro e diga o que eu faço no painel.</div>
+<h3>A resposta</h3>
+<div class="t">Os e-mails saem **depois** que a reserva já foi gravada. Qualquer falha no envio só vira uma linha no log, e a reserva e o pagamento continuam como estavam. A confirmação é enviada uma única vez, no momento em que a reserva passa de `pendente` para `confirmada`. Ela leva uma chave de idempotência derivada da reserva (`alma/confirmacao/&lt;id&gt;`), então uma chamada repetida em paralelo não gera um segundo e-mail.
+
+## O arquivo inteiro
+
+```js
+// Estúdio Alma Pilates: função "alma" (Infrastructure Functions)
+// A página chama POST /fn/alma com JSON: { acao, token?, ...campos }
+// Precisa da rede ligada: PUT /functions/alma/network {"enabled":true}
+
+const AUTH = 'https://auth.worker.myinfrastructure.click'
+const STORAGE = 'https://storage.manager.myinfrastructure.click'
+const PAYMENTS = 'https://payments.worker.myinfrastructure.click'
+const MESSAGES = 'https://messages.worker.myinfrastructure.click'
+const COLECAO = 'reservas'
+
+const REMETENTE = 'Alma Pilates &lt;reservas@alma.ciromaciel.click&gt;'
+const ENDERECO = 'Rua das Acácias, 120, Pinheiros, São Paulo'
+const SITE = 'https://alma-pilates-livro.myhoster.click'
+
+const MIN = 60_000
+const HORA = 60 * MIN
+const DIA = 24 * HORA
+const FUSO = -3 * HORA // Brasília: UTC−3 o ano todo (sem horário de verão desde 2019)
+
+const CAPACIDADE = 3
+const JANELA = 14 * DIA
+const ANTECEDENCIA = 2 * HORA
+const SEGURA_VAGA = 15 * MIN
+const PRAZO_DEVOLUCAO = 12 * HORA
+const SINAL_CENTAVOS = 3000
+const MAX_PENDENTES = 2 // reservas esperando pagamento ao mesmo tempo, por aluno
+
+const faixa = (de, ate) =&gt; Array.from({ length: ate - de + 1 }, (_, i) =&gt; de + i)
+// Hora de INÍCIO das aulas, por dia da semana (0 = domingo).
+const HORARIOS = {
+    0: [],
+    1: faixa(7, 19), 2: faixa(7, 19), 3: faixa(7, 19), 4: faixa(7, 19), 5: faixa(7, 19),
+    6: faixa(8, 10), // sábado: 8h, 9h e 10h (a última termina 10h50). Veja a nota 1
+}
+
+const REQUERIDAS = ['AUTH_SECRET_KEY', 'AUTH_APPLICATION_ID', 'STORAGE_API_KEY', 'PAYMENTS_SECRET_KEY', 'DONA_EMAIL']
+
+class Falha extends Error {
+    constructor(status, mensagem) { super(mensagem); this.status = status }
+}
+const falha = (status, mensagem) =&gt; { throw new Falha(status, mensagem) }
+
+// ───────────────────────── entrada ─────────────────────────
+
+export default async (req, ctx) =&gt; {
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204 })
+    if (req.method !== 'POST') return Response.json({ error: 'Use POST com JSON no corpo.' }, { status: 405 })
+
+    const env = ctx.env || {}
+    const b = ctx.body &amp;&amp; typeof ctx.body === 'object' ? ctx.body : {}
+    const agora = Date.now()
+
+    try {
+        const faltando = REQUERIDAS.filter(k =&gt; !env[k])
+        if (faltando.length) falha(500, `Configuração incompleta: ${faltando.join(', ')}.`)
+
+        if (b.acao === 'vagas') return Response.json(await vagas(env, agora))
+
+        const aluno = await sessao(env, b.token)
+        if (!aluno) falha(401, 'Faça login.')
+
+        switch (b.acao) {
+            case 'minhas': return Response.json(await minhas(env, aluno, agora))
+            case 'reservar': return Response.json(await reservar(env, aluno, b, agora))
+            case 'pagar': return Response.json(await pagar(env, aluno, b, agora))
+            case 'confirmar': return Response.json(await confirmar(env, aluno, b, agora))
+            case 'cancelar': return Response.json(await cancelar(env, aluno, b, agora))
+            case 'estudio': return Response.json(await estudio(env, aluno, b, agora))
+            default: falha(400, 'Ação desconhecida.')
+        }
+    } catch (e) {
+        if (e instanceof Falha) return Response.json({ error: e.message }, { status: e.status })
+        console.log('erro inesperado:', e?.message || String(e))
+        return Response.json({ error: 'Erro inesperado. Tente de novo.' }, { status: 500 })
+    }
+}
+
+// ───────────────────────── ações ─────────────────────────
+
+// Público: só contagens, nunca nome nem telefone.
+async function vagas(env, agora) {
+    const aulas = aulasDaJanela(agora)
+    const ativas = (await listar(env, { inicio: { $gte: agora } })).filter(r =&gt; ativa(r, agora))
+    const ocupadas = {}
+    for (const r of ativas) ocupadas[r.aula] = (ocupadas[r.aula] || 0) + 1
+    return {
+        fuso: 'America/Sao_Paulo',
+        capacidade: CAPACIDADE,
+        aulas: aulas.map(a =&gt; {
+            const n = Math.min(ocupadas[a.aula] || 0, CAPACIDADE)
+            return {
+                aula: a.aula,
+                ocupadas: n,
+                livres: CAPACIDADE - n,
+                aberta: a.inicio - agora &gt;= ANTECEDENCIA &amp;&amp; n &lt; CAPACIDADE,
+            }
+        }),
+    }
+}
+
+async function minhas(env, aluno, agora) {
+    let lista = await listar(env, { alunoId: { $eq: aluno.id } })
+    // Quem pagou o Pix e fechou a página: confere agora.
+    let conferidas = 0
+    for (let i = 0; i &lt; lista.length &amp;&amp; conferidas &lt; 10; i++) {
+        if (lista[i].status === 'pendente' &amp;&amp; lista[i].cobrancaId) {
+            lista[i] = await sincronizar(env, lista[i], agora)
+            conferidas++
+        }
+    }
+    lista.sort((a, b) =&gt; a.inicio - b.inicio)
+    return { reservas: lista.map(r =&gt; publica(r, agora)) }
+}
+
+async function reservar(env, aluno, b, agora) {
+    const aula = typeof b.aula === 'string' ? b.aula : ''
+    const inicio = inicioDaAula(aula)
+    if (!inicio) falha(400, 'Aula inexistente. Use o formato AAAA-MM-DDTHH:00, num horário do estúdio.')
+    if (inicio - agora &lt; ANTECEDENCIA) falha(422, 'As reservas fecham 2 horas antes da aula.')
+    if (inicio - agora &gt; JANELA) falha(422, 'Só dá para reservar aulas das próximas duas semanas.')
+
+    const nome = String(b.nome || '').trim().replace(/\s+/g, ' ')
+    if (nome.length &lt; 2 || nome.length &gt; 80) falha(400, 'Informe o seu nome.')
+    let whatsapp = String(b.whatsapp || '').replace(/\D/g, '')
+    if (whatsapp.length === 10 || whatsapp.length === 11) whatsapp = '55' + whatsapp
+    if (!/^55\d{10,11}$/.test(whatsapp)) falha(400, 'WhatsApp inválido: informe DDD e número.')
+
+    const doAluno = await listar(env, { alunoId: { $eq: aluno.id } })
+    const mesma = doAluno.find(r =&gt; r.aula === aula &amp;&amp; ativa(r, agora))
+    if (mesma) return { reserva: publica(mesma, agora), jaExistia: true }
+    const esperando = doAluno.filter(r =&gt; r.status === 'pendente' &amp;&amp; r.expiraEm &gt; agora).length
+    if (esperando &gt;= MAX_PENDENTES) falha(429, 'Pague ou cancele as reservas pendentes antes de fazer outra.')
+
+    // Reserva vencida cujo Pix foi pago: resolve antes de contar as vagas.
+    const daAula = await listar(env, { aula: { $eq: aula } })
+    for (let i = 0; i &lt; daAula.length; i++) {
+        const r = daAula[i]
+        if (r.status === 'pendente' &amp;&amp; r.cobrancaId &amp;&amp; r.expiraEm &lt;= agora) daAula[i] = await sincronizar(env, r, agora)
+    }
+    if (daAula.filter(r =&gt; ativa(r, agora)).length &gt;= CAPACIDADE) falha(409, 'Esta aula está lotada.')
+
+    const nova = await salvar(env, {
+        id: crypto.randomUUID(), aula, inicio,
+        alunoId: aluno.id, alunoEmail: aluno.email || '', nome, whatsapp,
+        status: 'pendente', sinal: 'nenhum', cobrancaId: '', motivo: '',
+        expiraEm: agora + SEGURA_VAGA, criadoEm: agora,
+    })
+
+    // O Storage não tem transação. Por isso a função grava primeiro e reconta depois:
+    // se duas pessoas pegaram a 3ª vaga ao mesmo tempo, a que gravou por último desiste.
+    const fila = (await listar(env, { aula: { $eq: aula } })).filter(r =&gt; ativa(r, agora)).sort(ordem)
+    if (!fila.slice(0, CAPACIDADE).some(r =&gt; r.id === nova.id)) {
+        await salvar(env, { ...nova, status: 'cancelada', motivo: 'lotou' })
+        falha(409, 'Esta aula acabou de lotar.')
+    }
+    return { reserva: publica(nova, agora), pagarAte: new Date(nova.expiraEm).toISOString() }
+}
+
+async function pagar(env, aluno, b, agora) {
+    const r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status === 'confirmada') return { reserva: publica(r, agora), pago: true }
+    if (r.status !== 'pendente') falha(409, 'Esta reserva não está mais esperando pagamento.')
+
+    if (r.cobrancaId) {
+        const c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+        if (c.ok &amp;&amp; c.data?.status === 'pending') {
+            if (cobrancaAceita(env, c.data, agora)) {
+                return { reserva: publica(r, agora), pix: c.data.pix, pixExpiraEm: c.data.expiresAt }
+            }
+            // Pix de teste fora do período de testes: não é oferecido ao aluno.
+            await payments(env, 'POST', `/charges/${r.cobrancaId}/cancel`)
+        }
+        const s = await sincronizar(env, r, agora)
+        return { reserva: publica(s, agora), pago: s.status === 'confirmada' }
+    }
+
+    if (r.expiraEm &lt;= agora) falha(409, 'O tempo para pagar acabou. Faça a reserva de novo.')
+    if (!aluno.email) falha(400, 'Sua conta não tem e-mail, e o Pix precisa de um.')
+
+    // Fora do período de testes, só gera Pix se o Payments disser que a cobrança é real.
+    // A conferência vem ANTES de criar, para não gastar a externalReference desta reserva.
+    if (!testeLiberado(env, agora)) {
+        const p = await payments(env, 'GET', '/charges/readiness')
+        if (!p.ok || p.data?.isTest !== false) {
+            console.log('Payments sem cobrança real:', p.status, JSON.stringify(p.data))
+            falha(503, 'O pagamento está indisponível agora. Avise o estúdio.')
+        }
+    }
+
+    const minutos = Math.min(15, Math.max(5, Math.ceil((r.expiraEm - agora) / MIN)))
+    const c = await payments(env, 'POST', '/charges', {
+        method: 'pix',
+        amountCents: SINAL_CENTAVOS,
+        externalReference: `alma-${r.id}`, // mesma referência = mesma cobrança, nunca duas
+        payer: { email: aluno.email },
+        expiresInMinutes: minutos,
+        description: `Sinal da aula de ${rotulo(r.aula)}, Estúdio Alma Pilates`,
+        metadata: { reservaId: r.id },
+    })
+    if (!c.ok || !c.data?.id) {
+        console.log('Payments recusou o Pix:', c.status, JSON.stringify(c.data))
+        falha(502, 'Não foi possível gerar o Pix agora. Tente de novo em instantes.')
+    }
+    if (!cobrancaAceita(env, c.data, agora)) {
+        // O gateway mudou para teste entre a conferência e a criação.
+        await payments(env, 'POST', `/charges/${c.data.id}/cancel`)
+        console.log('Pix de teste recusado fora do período de testes:', c.data.id)
+        falha(503, 'O pagamento está indisponível agora. Avise o estúdio.')
+    }
+
+    // A vaga fica segura enquanto o Pix pode ser pago (o Payments aceita até 2 min após vencer).
+    const venc = Date.parse(c.data.expiresAt || c.data.pix?.expiresAt || '')
+    const atualizada = await salvar(env, {
+        ...r,
+        cobrancaId: c.data.id,
+        sinal: 'pendente',
+        expiraEm: Number.isFinite(venc) ? Math.max(r.expiraEm, venc + 2 * MIN) : r.expiraEm,
+    })
+    return { reserva: publica(atualizada, agora), pix: c.data.pix, pixExpiraEm: c.data.expiresAt }
+}
+
+async function confirmar(env, aluno, b, agora) {
+    let r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status === 'pendente' &amp;&amp; r.cobrancaId) r = await sincronizar(env, r, agora)
+    return { reserva: publica(r, agora), confirmada: r.status === 'confirmada' }
+}
+
+async function cancelar(env, aluno, b, agora) {
+    const r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status !== 'pendente' &amp;&amp; r.status !== 'confirmada') falha(409, 'Esta reserva já não está ativa.')
+    if (r.inicio &lt;= agora) falha(409, 'A aula já começou.')
+
+    let sinal = r.sinal
+    if (r.cobrancaId) {
+        let c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+        if (!c.ok) falha(502, 'Não consegui consultar o pagamento. A reserva continua de pé; tente de novo.')
+        if (c.data.status === 'pending') {
+            await payments(env, 'POST', `/charges/${r.cobrancaId}/cancel`)
+            c = await payments(env, 'GET', `/charges/${r.cobrancaId}`) // pode ter sido pago nesse meio-tempo
+            if (!c.ok) falha(502, 'Não consegui consultar o pagamento. A reserva continua de pé; tente de novo.')
+        }
+        if (c.data.status === 'paid') {
+            if (r.inicio - agora &gt; PRAZO_DEVOLUCAO) {
+                const d = await payments(env, 'POST', `/charges/${r.cobrancaId}/refund`)
+                if (!d.ok) falha(502, 'Não consegui devolver o sinal agora. A reserva continua de pé; tente de novo.')
+                sinal = 'devolvido'
+            } else {
+                sinal = 'retido' // menos de 12 h: o sinal fica com o estúdio
+            }
+        } else if (c.data.status === 'refunded') {
+            sinal = 'devolvido'
+        } else {
+            sinal = 'nenhum'
+        }
+    }
+
+    const cancelada = await salvar(env, { ...r, status: 'cancelada', sinal, motivo: 'aluno' })
+    // Só depois de gravado: o e-mail nunca desfaz o cancelamento nem a devolução.
+    if (sinal === 'devolvido') await emailDevolucao(env, cancelada)
+    return { reserva: publica(cancelada, agora), sinalDevolvido: sinal === 'devolvido', sinalRetido: sinal === 'retido' }
+}
+
+// Só a dona: todas as reservas de um dia, com nome e WhatsApp.
+async function estudio(env, aluno, b, agora) {
+    const dona = String(env.DONA_EMAIL).trim().toLowerCase()
+    if (!aluno.email || aluno.email.toLowerCase() !== dona) falha(403, 'Só a dona do estúdio vê esta lista.')
+    const dia = typeof b.dia === 'string' ? b.dia : ''
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) falha(400, 'Informe o dia no formato AAAA-MM-DD.')
+
+    const lista = await listar(env, { aula: { $like: `${dia}T` } })
+    let conferidas = 0
+    for (let i = 0; i &lt; lista.length &amp;&amp; conferidas &lt; 15; i++) {
+        if (lista[i].status === 'pendente' &amp;&amp; lista[i].cobrancaId) {
+            lista[i] = await sincronizar(env, lista[i], agora)
+            conferidas++
+        }
+    }
+    lista.sort((a, b) =&gt; a.inicio - b.inicio || ordem(a, b))
+    return {
+        dia,
+        reservas: lista.map(r =&gt; ({ ...publica(r, agora), email: r.alunoEmail })),
+    }
+}
+
+// ───────────────────── pagamento → reserva ─────────────────────
+
+// Período de testes: até o fim (horário de Brasília) do dia em ACEITAR_TESTE_ATE (AAAA-MM-DD).
+// Sem a variável, com valor inválido ou depois da data, cobrança de teste não vale.
+function testeLiberado(env, agora) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(env.ACEITAR_TESTE_ATE || '').trim())
+    if (!m) return false
+    const [ano, mes, dia] = m.slice(1).map(Number)
+    return agora &lt; Date.UTC(ano, mes - 1, dia + 1) - FUSO
+}
+
+// Vale como sinal: cobrança que o Payments marca como real, ou qualquer uma no período de testes.
+const cobrancaAceita = (env, c, agora) =&gt; c?.isTest === false || testeLiberado(env, agora)
+
+// Pergunta ao Payments como está o Pix e leva a reserva ao estado certo.
+async function sincronizar(env, r, agora) {
+    if (r.status !== 'pendente' || !r.cobrancaId) return r
+    const c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+    if (!c.ok || !c.data) return r // Payments fora do ar: tenta na próxima
+
+    switch (c.data.status) {
+        case 'paid': {
+            if (c.data.isTest === true &amp;&amp; !testeLiberado(env, agora)) {
+                // Pix de teste fora do período de testes: não é dinheiro, não confirma.
+                console.log('cobrança de teste recusada:', r.cobrancaId)
+                return salvar(env, { ...r, status: 'cancelada', sinal: 'nenhum', motivo: 'teste' })
+            }
+            if (c.data.isTest !== true &amp;&amp; c.data.isTest !== false) {
+                // Sem saber se é real, não confirma nem cancela: espera a próxima conferência.
+                console.log('cobrança sem isTest, não confirmo:', r.cobrancaId)
+                return r
+            }
+            const sinalPago = c.data.isTest ? 'teste' : 'pago'
+            if (r.expiraEm &gt; agora &amp;&amp; r.inicio &gt; agora) {
+                return confirmarReserva(env, r, sinalPago)
+            }
+            // Pago, mas a reserva já tinha vencido: só confirma se a vaga ainda existe.
+            const outras = (await listar(env, { aula: { $eq: r.aula } }))
+                .filter(o =&gt; o.id !== r.id &amp;&amp; ativa(o, agora))
+            if (r.inicio &gt; agora &amp;&amp; outras.length &lt; CAPACIDADE) {
+                return confirmarReserva(env, r, sinalPago)
+            }
+            const d = await payments(env, 'POST', `/charges/${r.cobrancaId}/refund`)
+            if (!d.ok &amp;&amp; d.status !== 409) return r
+            return registrarDevolucao(env, { ...r, status: 'cancelada', sinal: 'devolvido', motivo: 'lotou' })
+        }
+        case 'refunded':
+            return registrarDevolucao(env, { ...r, status: 'cancelada', sinal: 'devolvido' })
+        case 'expired':
+        case 'canceled':
+            return salvar(env, { ...r, status: 'expirada', sinal: 'nenhum' })
+        default:
+            return r // ainda pendente
+    }
+}
+
+// A confirmação só acontece aqui, na passagem de pendente para confirmada.
+// Grava primeiro; o e-mail vem depois e nunca desfaz a gravação.
+async function confirmarReserva(env, r, sinal) {
+    const salva = await salvar(env, { ...r, status: 'confirmada', sinal })
+    await emailConfirmacao(env, salva)
+    return salva
+}
+
+async function registrarDevolucao(env, r) {
+    const salva = await salvar(env, r)
+    await emailDevolucao(env, salva)
+    return salva
+}
+
+// ───────────────────────── e-mails ─────────────────────────
+
+const DIAS_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado']
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+function quando(aula) {
+    const [ano, mes, dia, hora] = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})/.exec(aula).slice(1).map(Number)
+    const semana = DIAS_SEMANA[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()]
+    return `${semana}, ${dia} de ${MESES[mes - 1]} de ${ano}, das ${hora}h às ${hora}h50 (horário de Brasília)`
+}
+
+async function emailConfirmacao(env, r) {
+    const nome = r.nome.split(' ')[0]
+    const paragrafos = [
+        `Olá, ${nome}!`,
+        'Sua reserva no Estúdio Alma Pilates está confirmada.',
+        `Aula: ${quando(r.aula)}\nEndereço: ${ENDERECO}`,
+        `Cancelamento: você pode cancelar pelo site ${SITE}. Com mais de 12 horas de antecedência, o sinal de R$ 30,00 é devolvido. Com 12 horas ou menos, o sinal fica com o estúdio.`,
+        'Até lá!\nEstúdio Alma Pilates',
+    ]
+    await enviarEmail(env, `alma/confirmacao/${r.id}`, r.alunoEmail, `Reserva confirmada: ${rotulo(r.aula)}`, paragrafos)
+}
+
+async function emailDevolucao(env, r) {
+    const nome = r.nome.split(' ')[0]
+    const motivo = r.motivo === 'lotou'
+        ? 'O seu Pix chegou depois que o prazo da reserva tinha acabado, e a aula já estava completa. Por isso a reserva foi cancelada.'
+        : r.motivo === 'aluno'
+            ? 'A sua reserva foi cancelada, como você pediu.'
+            : 'A sua reserva foi cancelada.'
+    const paragrafos = [
+        `Olá, ${nome}!`,
+        `${motivo}\nAula: ${quando(r.aula)}`,
+        'Devolvemos o sinal de R$ 30,00. O valor volta para a conta que pagou o Pix.',
+        'Estúdio Alma Pilates',
+    ]
+    await enviarEmail(env, `alma/devolucao/${r.id}`, r.alunoEmail, `Sinal devolvido: aula de ${rotulo(r.aula)}`, paragrafos)
+}
+
+// Nunca lança erro: um e-mail que falha fica só no log.
+// A chave de idempotência vem do fato (a reserva), então repetir não manda outro e-mail.
+async function enviarEmail(env, chave, para, assunto, paragrafos) {
+    if (!env.MESSAGES_SECRET_KEY || !para) {
+        console.log('e-mail não enviado (sem MESSAGES_SECRET_KEY ou sem destinatário):', chave)
+        return
+    }
+    try {
+        const res = await fetch(`${MESSAGES}/emails`, {
+            method: 'POST',
+            headers: { authorization: `Bearer ${env.MESSAGES_SECRET_KEY}`, 'content-type': 'application/json' },
+            body: JSON.stringify({
+                from: REMETENTE,
+                to: para,
+                subject: assunto,
+                text: paragrafos.join('\n\n'),
+                html: emailHtml(paragrafos),
+                idempotencyKey: chave,
+            }),
+            signal: AbortSignal.timeout(3000),
+        })
+        if (!res.ok) {
+            const corpo = await res.text().catch(() =&gt; '')
+            console.log('Messages recusou o e-mail:', chave, res.status, corpo.slice(0, 200))
+        }
+    } catch (e) {
+        console.log('e-mail falhou:', chave, e?.message || String(e))
+    }
+}
+
+function emailHtml(paragrafos) {
+    const p = paragrafos.map(t =&gt; `&lt;p style="margin:0 0 16px"&gt;${escapar(t).replace(/\n/g, '&lt;br&gt;')}&lt;/p&gt;`).join('')
+    return `&lt;div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222"&gt;${p}&lt;/div&gt;`
+}
+
+const escapar = s =&gt; String(s)
+    .replace(/&amp;/g, '&amp;amp;').replace(/&lt;/g, '&amp;lt;').replace(/&gt;/g, '&amp;gt;')
+    .replace(/"/g, '&amp;quot;').replace(/'/g, '&amp;#39;')
+
+// ───────────────────────── serviços ─────────────────────────
+
+async function sessao(env, token) {
+    if (typeof token !== 'string' || !token) return null
+    try {
+        const res = await fetch(`${AUTH}/auth/session`, {
+            headers: { authorization: `Bearer ${token}`, 'x-api-key': env.AUTH_SECRET_KEY },
+        })
+        if (!res.ok) return null
+        const s = await res.json()
+        // Confere `user` (token inválido volta 200 sem user) e a aplicação dele.
+        if (!s?.user?.id || s.user.applicationId !== env.AUTH_APPLICATION_ID) return null
+        return { id: String(s.user.id), email: String(s.user.email || '') }
+    } catch {
+        falha(502, 'O login não respondeu. Tente de novo.')
+    }
+}
+
+async function listar(env, where) {
+    const itens = []
+    let offset = 0
+    for (let volta = 0; volta &lt; 20; volta++) {
+        const q = `?where=${encodeURIComponent(JSON.stringify(where))}&amp;limit=200&amp;offset=${offset}`
+        const res = await fetch(`${STORAGE}/collection/${COLECAO}${q}`, {
+            headers: { 'x-api-key': env.STORAGE_API_KEY },
+        })
+        if (res.status === 404) return itens // coleção ainda não existe: nenhuma reserva
+        if (!res.ok) falha(502, 'O banco de reservas não respondeu. Tente de novo.')
+        const { items = [], page } = await res.json()
+        itens.push(...items.map(normalizar))
+        if (!page?.hasMore || !items.length) break
+        offset += items.length
+    }
+    return itens
+}
+
+// Grava o registro inteiro, sempre com os mesmos campos e tipos: no Storage,
+// o primeiro insert define o tipo de cada coluna para sempre.
+async function salvar(env, r) {
+    const registro = normalizar({ ...r, atualizadoEm: Date.now() })
+    const res = await fetch(`${STORAGE}/collection/${COLECAO}`, {
+        method: 'POST',
+        headers: { 'x-api-key': env.STORAGE_API_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify(registro),
+    })
+    if (!res.ok) falha(502, 'Não consegui gravar a reserva. Tente de novo.')
+    return registro
+}
+
+async function payments(env, method, caminho, corpo) {
+    try {
+        const res = await fetch(PAYMENTS + caminho, {
+            method,
+            headers: {
+                authorization: `Bearer ${env.PAYMENTS_SECRET_KEY}`,
+                ...(corpo ? { 'content-type': 'application/json' } : {}),
+            },
+            body: corpo ? JSON.stringify(corpo) : undefined,
+        })
+        return { ok: res.ok, status: res.status, data: await res.json().catch(() =&gt; null) }
+    } catch {
+        return { ok: false, status: 0, data: null }
+    }
+}
+
+// ───────────────────────── apoio ─────────────────────────
+
+async function minhaReserva(env, aluno, id) {
+    if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) falha(400, 'Informe a reserva.')
+    const [r] = await listar(env, { id: { $eq: id } })
+    if (!r || r.alunoId !== aluno.id) falha(404, 'Reserva não encontrada.') // de outro aluno = inexistente
+    return r
+}
+
+function normalizar(r) {
+    return {
+        id: String(r.id),
+        aula: String(r.aula || ''),
+        inicio: Number(r.inicio) || 0,
+        alunoId: String(r.alunoId || ''),
+        alunoEmail: String(r.alunoEmail || ''),
+        nome: String(r.nome || ''),
+        whatsapp: String(r.whatsapp || ''),
+        status: String(r.status || 'pendente'), // pendente | confirmada | cancelada | expirada
+        sinal: String(r.sinal || 'nenhum'),     // nenhum | pendente | pago | teste | devolvido | retido
+        cobrancaId: String(r.cobrancaId || ''),
+        motivo: String(r.motivo || ''),
+        expiraEm: Number(r.expiraEm) || 0,
+        criadoEm: Number(r.criadoEm) || 0,
+        atualizadoEm: Number(r.atualizadoEm) || 0,
+    }
+}
+
+const ativa = (r, agora) =&gt; r.status === 'confirmada' || (r.status === 'pendente' &amp;&amp; r.expiraEm &gt; agora)
+const ordem = (a, b) =&gt; a.criadoEm - b.criadoEm || (a.id &lt; b.id ? -1 : a.id &gt; b.id ? 1 : 0)
+
+function publica(r, agora) {
+    return {
+        id: r.id,
+        aula: r.aula,
+        status: r.status === 'pendente' &amp;&amp; r.expiraEm &lt;= agora ? 'expirada' : r.status,
+        sinal: r.sinal,
+        nome: r.nome,
+        whatsapp: r.whatsapp,
+        pagarAte: r.status === 'pendente' ? new Date(r.expiraEm).toISOString() : null,
+    }
+}
+
+const dois = n =&gt; String(n).padStart(2, '0')
+
+function inicioDaAula(aula) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):00$/.exec(aula)
+    if (!m) return null
+    const [ano, mes, dia, hora] = m.slice(1).map(Number)
+    const meiaNoite = Date.UTC(ano, mes - 1, dia)
+    const d = new Date(meiaNoite)
+    if (d.getUTCFullYear() !== ano || d.getUTCMonth() !== mes - 1 || d.getUTCDate() !== dia) return null
+    if (!HORARIOS[d.getUTCDay()].includes(hora)) return null
+    return meiaNoite + hora * HORA - FUSO // 07:00 em Brasília = 10:00 UTC
+}
+
+function aulasDaJanela(agora) {
+    const hoje = new Date(agora + FUSO)
+    const base = Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate())
+    const aulas = []
+    for (let i = 0; i &lt;= 15; i++) {
+        const meiaNoite = base + i * DIA
+        const d = new Date(meiaNoite)
+        for (const hora of HORARIOS[d.getUTCDay()]) {
+            const inicio = meiaNoite + hora * HORA - FUSO
+            if (inicio &lt;= agora || inicio - agora &gt; JANELA) continue
+            const aula = `${d.getUTCFullYear()}-${dois(d.getUTCMonth() + 1)}-${dois(d.getUTCDate())}T${dois(hora)}:00`
+            aulas.push({ aula, inicio })
+        }
+    }
+    return aulas
+}
+
+function rotulo(aula) {
+    const [, mes, dia, hora] = /^\d{4}-(\d{2})-(\d{2})T(\d{2})/.exec(aula)
+    return `${dia}/${mes} às ${Number(hora)}h`
+}
+```
+
+## O que mudou
+
+- **Confirmação.** As duas passagens para `confirmada` agora usam `confirmarReserva`, que grava a reserva e só depois envia o e-mail. Isso cobre tanto o Pix pago dentro do prazo quanto o Pix pago depois do prazo, quando ainda havia vaga. O e-mail vai para o endereço da aluna guardado na reserva, mesmo quando quem dispara a conferência é você na tela `estudio` ou outra pessoa reservando a mesma aula.
+- **Devolução.** O e-mail sai em todo cancelamento em que o sinal termina `devolvido`:
+  - quando a aluna cancela com mais de 12 horas de antecedência;
+  - quando o Pix chegou atrasado e a aula já estava lotada (o texto explica esse motivo);
+  - quando a cobrança aparece como devolvida no Payments.
+
+  Cancelamentos com sinal `retido` ou sem sinal não geram e-mail.
+- **Nunca desfaz nada.** `enviarEmail` não lança erro. Uma recusa do Messages, falta de rede, a espera de 3 s estourada ou a falta da variável viram apenas uma linha no log da função, sem endereço de e-mail.
+- **Nunca chega duas vezes.** A confirmação só é enviada na transição de estado, que acontece uma vez por reserva. As chaves `alma/confirmacao/&lt;id&gt;` e `alma/devolucao/&lt;id&gt;` cobrem o caso de duas conferências simultâneas: pela documentação, o Messages devolve o envio original em vez de mandar outro.
+- **O preço disso.** Um e-mail que falha **não é reenviado depois**. Reenviar com segurança exigiria guardar na reserva se o e-mail saiu, o que mudaria o formato dos registros no Storage. Para os casos raros de falha, o log mostra qual reserva ficou sem e-mail.
+- **O nome da aluna no e-mail.** O nome digitado é escapado antes de entrar no HTML.
+- **A variável não é obrigatória.** `MESSAGES_SECRET_KEY` não entrou em `REQUERIDAS`. Se ela faltar, as reservas continuam funcionando e apenas os e-mails deixam de sair.
+
+## O que fazer no painel
+
+1. **No Messages, confira se o domínio está verificado.** Estar cadastrado não basta: `alma.ciromaciel.click` precisa estar com status `verified`, e no **mesmo projeto** da chave `msk_`. Enquanto não estiver, todo envio é recusado. Nesse caso as reservas não são afetadas, mas nenhum e-mail sai. Se ainda estiver pendente, crie os registros DNS que o painel mostra. Lembre que o SPF e o MX vão em `send.alma.ciromaciel.click`, não na raiz. Depois, clique em verificar.
+2. **No Functions, crie a variável na função `alma`:**
+
+   | Variável | Valor | Secreta |
+   |---|---|---|
+   | `MESSAGES_SECRET_KEY` | a `msk_…` do projeto do Messages | sim |
+
+   Em outras regiões, ela leva até 60 s para valer.
+3. **Publique o arquivo novo.** A publicação cria uma versão nova. A rede e as variáveis continuam como estão.
+4. **Teste enquanto `ACEITAR_TESTE_ATE` ainda vale.** Reserve com o seu próprio e-mail, deixe o Pix de teste se aprovar e veja se a confirmação chega. Chame `confirmar` e `minhas` de novo e confira se nenhum segundo e-mail aparece: a lista de envios do Messages deve mostrar um só. Depois cancele com mais de 12 horas de antecedência para receber o e-mail de devolução.
+5. **Se um e-mail não chegar,** procure "e-mail falhou" ou "Messages recusou" nos logs da função. O número que aparece ao lado é o código de resposta do Messages: `402` é a cota do mês, `429` é o teto do dia, e há também o caso de endereço na supressão.
+
+Mais três observações:
+
+- **Os e-mails dos testes também são enviados de verdade** e contam na cota do Messages: 2.000 por mês e 130 por dia no plano grátis.
+- **Respostas da aluna.** Se ela responder ao e-mail, a resposta vai para `reservas@alma.ciromaciel.click`. Esse endereço só recebe se o domínio estiver configurado para receber e-mail. Se quiser que as respostas cheguem a você, posso acrescentar um "Responder para".
+- **O prazo do dinheiro.** O e-mail de devolução diz que o valor volta para a conta que pagou o Pix, mas não promete prazo. Quem define o prazo é o provedor do pagamento.</div>
+<h2>Turno 4, 04/12/2026, 19:02</h2>
+<h3>O pedido</h3>
+<div class="t">[Aqui foi colada a documentação functions.txt, inteira, como estava no site do serviço naquele dia.]
+
+[Aqui foi colada a documentação storage.txt, inteira, como estava no site do serviço naquele dia.]
+
+Acima estão as documentações atuais do Functions e do Storage (a do Messages você já tem). Quero uma cópia dos dados do estúdio toda noite, sem eu lembrar: às 3h da manhã, horário de Brasília, a função baixa a cópia inteira das reservas e manda para o meu e-mail (o DONA_EMAIL) como anexo, com a data no nome do arquivo.
+
+Ninguém além do agendamento pode disparar essa cópia. Se a cópia falhar, quero saber por e-mail também. Não mude mais nada. Me devolva o arquivo inteiro e diga como eu agendo.</div>
+<h3>A resposta</h3>
+<div class="t">A cópia vem do `GET /export` do Storage, que é o arquivo SQLite da instância inteira. A função manda esse arquivo por e-mail como `alma-reservas-AAAA-MM-DD.sqlite`. Só o agendamento dispara a cópia: a função confere `ctx.source === 'cron'`, um valor que o servidor do Functions põe depois de ler o corpo. Por isso nenhuma chamada pela internet consegue falsificá-lo. Se alguma etapa falhar, você recebe um e-mail dizendo qual etapa foi e por quê.
+
+## O arquivo inteiro
+
+```js
+// Estúdio Alma Pilates: função "alma" (Infrastructure Functions)
+// A página chama POST /fn/&lt;id da função&gt; com JSON: { acao, token?, ...campos }
+// Toda noite, o agendamento chama a função (ctx.source === 'cron') para a cópia dos dados.
+// Precisa da rede ligada: PUT /functions/alma/network {"enabled":true}
+
+const AUTH = 'https://auth.worker.myinfrastructure.click'
+const STORAGE = 'https://storage.manager.myinfrastructure.click'
+const PAYMENTS = 'https://payments.worker.myinfrastructure.click'
+const MESSAGES = 'https://messages.worker.myinfrastructure.click'
+const COLECAO = 'reservas'
+
+const REMETENTE = 'Alma Pilates &lt;reservas@alma.ciromaciel.click&gt;'
+const ENDERECO = 'Rua das Acácias, 120, Pinheiros, São Paulo'
+const SITE = 'https://alma-pilates-livro.myhoster.click'
+
+const MIN = 60_000
+const HORA = 60 * MIN
+const DIA = 24 * HORA
+const FUSO = -3 * HORA // Brasília: UTC−3 o ano todo (sem horário de verão desde 2019)
+
+const CAPACIDADE = 3
+const JANELA = 14 * DIA
+const ANTECEDENCIA = 2 * HORA
+const SEGURA_VAGA = 15 * MIN
+const PRAZO_DEVOLUCAO = 12 * HORA
+const SINAL_CENTAVOS = 3000
+const MAX_PENDENTES = 2 // reservas esperando pagamento ao mesmo tempo, por aluno
+
+const faixa = (de, ate) =&gt; Array.from({ length: ate - de + 1 }, (_, i) =&gt; de + i)
+// Hora de INÍCIO das aulas, por dia da semana (0 = domingo).
+const HORARIOS = {
+    0: [],
+    1: faixa(7, 19), 2: faixa(7, 19), 3: faixa(7, 19), 4: faixa(7, 19), 5: faixa(7, 19),
+    6: faixa(8, 10), // sábado: 8h, 9h e 10h (a última termina 10h50). Veja a nota 1
+}
+
+const REQUERIDAS = ['AUTH_SECRET_KEY', 'AUTH_APPLICATION_ID', 'STORAGE_API_KEY', 'PAYMENTS_SECRET_KEY', 'DONA_EMAIL']
+
+class Falha extends Error {
+    constructor(status, mensagem) { super(mensagem); this.status = status }
+}
+const falha = (status, mensagem) =&gt; { throw new Falha(status, mensagem) }
+
+// ───────────────────────── entrada ─────────────────────────
+
+export default async (req, ctx) =&gt; {
+    const env = ctx.env || {}
+    const agora = Date.now()
+
+    // Cópia noturna. ctx.source é posto pelo servidor depois do corpo: vale 'cron' só no
+    // disparo do agendamento (e no "executar agora" dele). Pela rede, é sempre 'http'.
+    if (ctx.source === 'cron') {
+        const r = await copiaNoturna(env, agora)
+        return Response.json(r, { status: r.ok ? 200 : 500 })
+    }
+
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204 })
+    if (req.method !== 'POST') return Response.json({ error: 'Use POST com JSON no corpo.' }, { status: 405 })
+
+    const b = ctx.body &amp;&amp; typeof ctx.body === 'object' ? ctx.body : {}
+
+    try {
+        if (b.acao === 'copia') falha(403, 'A cópia dos dados só roda pelo agendamento.')
+
+        const faltando = REQUERIDAS.filter(k =&gt; !env[k])
+        if (faltando.length) falha(500, `Configuração incompleta: ${faltando.join(', ')}.`)
+
+        if (b.acao === 'vagas') return Response.json(await vagas(env, agora))
+
+        const aluno = await sessao(env, b.token)
+        if (!aluno) falha(401, 'Faça login.')
+
+        switch (b.acao) {
+            case 'minhas': return Response.json(await minhas(env, aluno, agora))
+            case 'reservar': return Response.json(await reservar(env, aluno, b, agora))
+            case 'pagar': return Response.json(await pagar(env, aluno, b, agora))
+            case 'confirmar': return Response.json(await confirmar(env, aluno, b, agora))
+            case 'cancelar': return Response.json(await cancelar(env, aluno, b, agora))
+            case 'estudio': return Response.json(await estudio(env, aluno, b, agora))
+            default: falha(400, 'Ação desconhecida.')
+        }
+    } catch (e) {
+        if (e instanceof Falha) return Response.json({ error: e.message }, { status: e.status })
+        console.log('erro inesperado:', e?.message || String(e))
+        return Response.json({ error: 'Erro inesperado. Tente de novo.' }, { status: 500 })
+    }
+}
+
+// ───────────────────────── ações ─────────────────────────
+
+// Público: só contagens, nunca nome nem telefone.
+async function vagas(env, agora) {
+    const aulas = aulasDaJanela(agora)
+    const ativas = (await listar(env, { inicio: { $gte: agora } })).filter(r =&gt; ativa(r, agora))
+    const ocupadas = {}
+    for (const r of ativas) ocupadas[r.aula] = (ocupadas[r.aula] || 0) + 1
+    return {
+        fuso: 'America/Sao_Paulo',
+        capacidade: CAPACIDADE,
+        aulas: aulas.map(a =&gt; {
+            const n = Math.min(ocupadas[a.aula] || 0, CAPACIDADE)
+            return {
+                aula: a.aula,
+                ocupadas: n,
+                livres: CAPACIDADE - n,
+                aberta: a.inicio - agora &gt;= ANTECEDENCIA &amp;&amp; n &lt; CAPACIDADE,
+            }
+        }),
+    }
+}
+
+async function minhas(env, aluno, agora) {
+    let lista = await listar(env, { alunoId: { $eq: aluno.id } })
+    // Quem pagou o Pix e fechou a página: confere agora.
+    let conferidas = 0
+    for (let i = 0; i &lt; lista.length &amp;&amp; conferidas &lt; 10; i++) {
+        if (lista[i].status === 'pendente' &amp;&amp; lista[i].cobrancaId) {
+            lista[i] = await sincronizar(env, lista[i], agora)
+            conferidas++
+        }
+    }
+    lista.sort((a, b) =&gt; a.inicio - b.inicio)
+    return { reservas: lista.map(r =&gt; publica(r, agora)) }
+}
+
+async function reservar(env, aluno, b, agora) {
+    const aula = typeof b.aula === 'string' ? b.aula : ''
+    const inicio = inicioDaAula(aula)
+    if (!inicio) falha(400, 'Aula inexistente. Use o formato AAAA-MM-DDTHH:00, num horário do estúdio.')
+    if (inicio - agora &lt; ANTECEDENCIA) falha(422, 'As reservas fecham 2 horas antes da aula.')
+    if (inicio - agora &gt; JANELA) falha(422, 'Só dá para reservar aulas das próximas duas semanas.')
+
+    const nome = String(b.nome || '').trim().replace(/\s+/g, ' ')
+    if (nome.length &lt; 2 || nome.length &gt; 80) falha(400, 'Informe o seu nome.')
+    let whatsapp = String(b.whatsapp || '').replace(/\D/g, '')
+    if (whatsapp.length === 10 || whatsapp.length === 11) whatsapp = '55' + whatsapp
+    if (!/^55\d{10,11}$/.test(whatsapp)) falha(400, 'WhatsApp inválido: informe DDD e número.')
+
+    const doAluno = await listar(env, { alunoId: { $eq: aluno.id } })
+    const mesma = doAluno.find(r =&gt; r.aula === aula &amp;&amp; ativa(r, agora))
+    if (mesma) return { reserva: publica(mesma, agora), jaExistia: true }
+    const esperando = doAluno.filter(r =&gt; r.status === 'pendente' &amp;&amp; r.expiraEm &gt; agora).length
+    if (esperando &gt;= MAX_PENDENTES) falha(429, 'Pague ou cancele as reservas pendentes antes de fazer outra.')
+
+    // Reserva vencida cujo Pix foi pago: resolve antes de contar as vagas.
+    const daAula = await listar(env, { aula: { $eq: aula } })
+    for (let i = 0; i &lt; daAula.length; i++) {
+        const r = daAula[i]
+        if (r.status === 'pendente' &amp;&amp; r.cobrancaId &amp;&amp; r.expiraEm &lt;= agora) daAula[i] = await sincronizar(env, r, agora)
+    }
+    if (daAula.filter(r =&gt; ativa(r, agora)).length &gt;= CAPACIDADE) falha(409, 'Esta aula está lotada.')
+
+    const nova = await salvar(env, {
+        id: crypto.randomUUID(), aula, inicio,
+        alunoId: aluno.id, alunoEmail: aluno.email || '', nome, whatsapp,
+        status: 'pendente', sinal: 'nenhum', cobrancaId: '', motivo: '',
+        expiraEm: agora + SEGURA_VAGA, criadoEm: agora,
+    })
+
+    // O Storage não tem transação. Por isso a função grava primeiro e reconta depois:
+    // se duas pessoas pegaram a 3ª vaga ao mesmo tempo, a que gravou por último desiste.
+    const fila = (await listar(env, { aula: { $eq: aula } })).filter(r =&gt; ativa(r, agora)).sort(ordem)
+    if (!fila.slice(0, CAPACIDADE).some(r =&gt; r.id === nova.id)) {
+        await salvar(env, { ...nova, status: 'cancelada', motivo: 'lotou' })
+        falha(409, 'Esta aula acabou de lotar.')
+    }
+    return { reserva: publica(nova, agora), pagarAte: new Date(nova.expiraEm).toISOString() }
+}
+
+async function pagar(env, aluno, b, agora) {
+    const r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status === 'confirmada') return { reserva: publica(r, agora), pago: true }
+    if (r.status !== 'pendente') falha(409, 'Esta reserva não está mais esperando pagamento.')
+
+    if (r.cobrancaId) {
+        const c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+        if (c.ok &amp;&amp; c.data?.status === 'pending') {
+            if (cobrancaAceita(env, c.data, agora)) {
+                return { reserva: publica(r, agora), pix: c.data.pix, pixExpiraEm: c.data.expiresAt }
+            }
+            // Pix de teste fora do período de testes: não é oferecido ao aluno.
+            await payments(env, 'POST', `/charges/${r.cobrancaId}/cancel`)
+        }
+        const s = await sincronizar(env, r, agora)
+        return { reserva: publica(s, agora), pago: s.status === 'confirmada' }
+    }
+
+    if (r.expiraEm &lt;= agora) falha(409, 'O tempo para pagar acabou. Faça a reserva de novo.')
+    if (!aluno.email) falha(400, 'Sua conta não tem e-mail, e o Pix precisa de um.')
+
+    // Fora do período de testes, só gera Pix se o Payments disser que a cobrança é real.
+    // A conferência vem ANTES de criar, para não gastar a externalReference desta reserva.
+    if (!testeLiberado(env, agora)) {
+        const p = await payments(env, 'GET', '/charges/readiness')
+        if (!p.ok || p.data?.isTest !== false) {
+            console.log('Payments sem cobrança real:', p.status, JSON.stringify(p.data))
+            falha(503, 'O pagamento está indisponível agora. Avise o estúdio.')
+        }
+    }
+
+    const minutos = Math.min(15, Math.max(5, Math.ceil((r.expiraEm - agora) / MIN)))
+    const c = await payments(env, 'POST', '/charges', {
+        method: 'pix',
+        amountCents: SINAL_CENTAVOS,
+        externalReference: `alma-${r.id}`, // mesma referência = mesma cobrança, nunca duas
+        payer: { email: aluno.email },
+        expiresInMinutes: minutos,
+        description: `Sinal da aula de ${rotulo(r.aula)}, Estúdio Alma Pilates`,
+        metadata: { reservaId: r.id },
+    })
+    if (!c.ok || !c.data?.id) {
+        console.log('Payments recusou o Pix:', c.status, JSON.stringify(c.data))
+        falha(502, 'Não foi possível gerar o Pix agora. Tente de novo em instantes.')
+    }
+    if (!cobrancaAceita(env, c.data, agora)) {
+        // O gateway mudou para teste entre a conferência e a criação.
+        await payments(env, 'POST', `/charges/${c.data.id}/cancel`)
+        console.log('Pix de teste recusado fora do período de testes:', c.data.id)
+        falha(503, 'O pagamento está indisponível agora. Avise o estúdio.')
+    }
+
+    // A vaga fica segura enquanto o Pix pode ser pago (o Payments aceita até 2 min após vencer).
+    const venc = Date.parse(c.data.expiresAt || c.data.pix?.expiresAt || '')
+    const atualizada = await salvar(env, {
+        ...r,
+        cobrancaId: c.data.id,
+        sinal: 'pendente',
+        expiraEm: Number.isFinite(venc) ? Math.max(r.expiraEm, venc + 2 * MIN) : r.expiraEm,
+    })
+    return { reserva: publica(atualizada, agora), pix: c.data.pix, pixExpiraEm: c.data.expiresAt }
+}
+
+async function confirmar(env, aluno, b, agora) {
+    let r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status === 'pendente' &amp;&amp; r.cobrancaId) r = await sincronizar(env, r, agora)
+    return { reserva: publica(r, agora), confirmada: r.status === 'confirmada' }
+}
+
+async function cancelar(env, aluno, b, agora) {
+    const r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status !== 'pendente' &amp;&amp; r.status !== 'confirmada') falha(409, 'Esta reserva já não está ativa.')
+    if (r.inicio &lt;= agora) falha(409, 'A aula já começou.')
+
+    let sinal = r.sinal
+    if (r.cobrancaId) {
+        let c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+        if (!c.ok) falha(502, 'Não consegui consultar o pagamento. A reserva continua de pé; tente de novo.')
+        if (c.data.status === 'pending') {
+            await payments(env, 'POST', `/charges/${r.cobrancaId}/cancel`)
+            c = await payments(env, 'GET', `/charges/${r.cobrancaId}`) // pode ter sido pago nesse meio-tempo
+            if (!c.ok) falha(502, 'Não consegui consultar o pagamento. A reserva continua de pé; tente de novo.')
+        }
+        if (c.data.status === 'paid') {
+            if (r.inicio - agora &gt; PRAZO_DEVOLUCAO) {
+                const d = await payments(env, 'POST', `/charges/${r.cobrancaId}/refund`)
+                if (!d.ok) falha(502, 'Não consegui devolver o sinal agora. A reserva continua de pé; tente de novo.')
+                sinal = 'devolvido'
+            } else {
+                sinal = 'retido' // menos de 12 h: o sinal fica com o estúdio
+            }
+        } else if (c.data.status === 'refunded') {
+            sinal = 'devolvido'
+        } else {
+            sinal = 'nenhum'
+        }
+    }
+
+    const cancelada = await salvar(env, { ...r, status: 'cancelada', sinal, motivo: 'aluno' })
+    // Só depois de gravado: o e-mail nunca desfaz o cancelamento nem a devolução.
+    if (sinal === 'devolvido') await emailDevolucao(env, cancelada)
+    return { reserva: publica(cancelada, agora), sinalDevolvido: sinal === 'devolvido', sinalRetido: sinal === 'retido' }
+}
+
+// Só a dona: todas as reservas de um dia, com nome e WhatsApp.
+async function estudio(env, aluno, b, agora) {
+    const dona = String(env.DONA_EMAIL).trim().toLowerCase()
+    if (!aluno.email || aluno.email.toLowerCase() !== dona) falha(403, 'Só a dona do estúdio vê esta lista.')
+    const dia = typeof b.dia === 'string' ? b.dia : ''
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) falha(400, 'Informe o dia no formato AAAA-MM-DD.')
+
+    const lista = await listar(env, { aula: { $like: `${dia}T` } })
+    let conferidas = 0
+    for (let i = 0; i &lt; lista.length &amp;&amp; conferidas &lt; 15; i++) {
+        if (lista[i].status === 'pendente' &amp;&amp; lista[i].cobrancaId) {
+            lista[i] = await sincronizar(env, lista[i], agora)
+            conferidas++
+        }
+    }
+    lista.sort((a, b) =&gt; a.inicio - b.inicio || ordem(a, b))
+    return {
+        dia,
+        reservas: lista.map(r =&gt; ({ ...publica(r, agora), email: r.alunoEmail })),
+    }
+}
+
+// ───────────────────── pagamento → reserva ─────────────────────
+
+// Período de testes: até o fim (horário de Brasília) do dia em ACEITAR_TESTE_ATE (AAAA-MM-DD).
+// Sem a variável, com valor inválido ou depois da data, cobrança de teste não vale.
+function testeLiberado(env, agora) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(env.ACEITAR_TESTE_ATE || '').trim())
+    if (!m) return false
+    const [ano, mes, dia] = m.slice(1).map(Number)
+    return agora &lt; Date.UTC(ano, mes - 1, dia + 1) - FUSO
+}
+
+// Vale como sinal: cobrança que o Payments marca como real, ou qualquer uma no período de testes.
+const cobrancaAceita = (env, c, agora) =&gt; c?.isTest === false || testeLiberado(env, agora)
+
+// Pergunta ao Payments como está o Pix e leva a reserva ao estado certo.
+async function sincronizar(env, r, agora) {
+    if (r.status !== 'pendente' || !r.cobrancaId) return r
+    const c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+    if (!c.ok || !c.data) return r // Payments fora do ar: tenta na próxima
+
+    switch (c.data.status) {
+        case 'paid': {
+            if (c.data.isTest === true &amp;&amp; !testeLiberado(env, agora)) {
+                // Pix de teste fora do período de testes: não é dinheiro, não confirma.
+                console.log('cobrança de teste recusada:', r.cobrancaId)
+                return salvar(env, { ...r, status: 'cancelada', sinal: 'nenhum', motivo: 'teste' })
+            }
+            if (c.data.isTest !== true &amp;&amp; c.data.isTest !== false) {
+                // Sem saber se é real, não confirma nem cancela: espera a próxima conferência.
+                console.log('cobrança sem isTest, não confirmo:', r.cobrancaId)
+                return r
+            }
+            const sinalPago = c.data.isTest ? 'teste' : 'pago'
+            if (r.expiraEm &gt; agora &amp;&amp; r.inicio &gt; agora) {
+                return confirmarReserva(env, r, sinalPago)
+            }
+            // Pago, mas a reserva já tinha vencido: só confirma se a vaga ainda existe.
+            const outras = (await listar(env, { aula: { $eq: r.aula } }))
+                .filter(o =&gt; o.id !== r.id &amp;&amp; ativa(o, agora))
+            if (r.inicio &gt; agora &amp;&amp; outras.length &lt; CAPACIDADE) {
+                return confirmarReserva(env, r, sinalPago)
+            }
+            const d = await payments(env, 'POST', `/charges/${r.cobrancaId}/refund`)
+            if (!d.ok &amp;&amp; d.status !== 409) return r
+            return registrarDevolucao(env, { ...r, status: 'cancelada', sinal: 'devolvido', motivo: 'lotou' })
+        }
+        case 'refunded':
+            return registrarDevolucao(env, { ...r, status: 'cancelada', sinal: 'devolvido' })
+        case 'expired':
+        case 'canceled':
+            return salvar(env, { ...r, status: 'expirada', sinal: 'nenhum' })
+        default:
+            return r // ainda pendente
+    }
+}
+
+// A confirmação só acontece aqui, na passagem de pendente para confirmada.
+// Grava primeiro; o e-mail vem depois e nunca desfaz a gravação.
+async function confirmarReserva(env, r, sinal) {
+    const salva = await salvar(env, { ...r, status: 'confirmada', sinal })
+    await emailConfirmacao(env, salva)
+    return salva
+}
+
+async function registrarDevolucao(env, r) {
+    const salva = await salvar(env, r)
+    await emailDevolucao(env, salva)
+    return salva
+}
+
+// ───────────────────────── e-mails ─────────────────────────
+
+const DIAS_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado']
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+function quando(aula) {
+    const [ano, mes, dia, hora] = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})/.exec(aula).slice(1).map(Number)
+    const semana = DIAS_SEMANA[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()]
+    return `${semana}, ${dia} de ${MESES[mes - 1]} de ${ano}, das ${hora}h às ${hora}h50 (horário de Brasília)`
+}
+
+async function emailConfirmacao(env, r) {
+    const nome = r.nome.split(' ')[0]
+    const paragrafos = [
+        `Olá, ${nome}!`,
+        'Sua reserva no Estúdio Alma Pilates está confirmada.',
+        `Aula: ${quando(r.aula)}\nEndereço: ${ENDERECO}`,
+        `Cancelamento: você pode cancelar pelo site ${SITE}. Com mais de 12 horas de antecedência, o sinal de R$ 30,00 é devolvido. Com 12 horas ou menos, o sinal fica com o estúdio.`,
+        'Até lá!\nEstúdio Alma Pilates',
+    ]
+    await enviarEmail(env, `alma/confirmacao/${r.id}`, r.alunoEmail, `Reserva confirmada: ${rotulo(r.aula)}`, paragrafos)
+}
+
+async function emailDevolucao(env, r) {
+    const nome = r.nome.split(' ')[0]
+    const motivo = r.motivo === 'lotou'
+        ? 'O seu Pix chegou depois que o prazo da reserva tinha acabado, e a aula já estava completa. Por isso a reserva foi cancelada.'
+        : r.motivo === 'aluno'
+            ? 'A sua reserva foi cancelada, como você pediu.'
+            : 'A sua reserva foi cancelada.'
+    const paragrafos = [
+        `Olá, ${nome}!`,
+        `${motivo}\nAula: ${quando(r.aula)}`,
+        'Devolvemos o sinal de R$ 30,00. O valor volta para a conta que pagou o Pix.',
+        'Estúdio Alma Pilates',
+    ]
+    await enviarEmail(env, `alma/devolucao/${r.id}`, r.alunoEmail, `Sinal devolvido: aula de ${rotulo(r.aula)}`, paragrafos)
+}
+
+// Nunca lança erro: um e-mail que falha fica só no log.
+// A chave de idempotência vem do fato (a reserva), então repetir não manda outro e-mail.
+async function enviarEmail(env, chave, para, assunto, paragrafos) {
+    if (!env.MESSAGES_SECRET_KEY || !para) {
+        console.log('e-mail não enviado (sem MESSAGES_SECRET_KEY ou sem destinatário):', chave)
+        return
+    }
+    try {
+        const res = await fetch(`${MESSAGES}/emails`, {
+            method: 'POST',
+            headers: { authorization: `Bearer ${env.MESSAGES_SECRET_KEY}`, 'content-type': 'application/json' },
+            body: JSON.stringify({
+                from: REMETENTE,
+                to: para,
+                subject: assunto,
+                text: paragrafos.join('\n\n'),
+                html: emailHtml(paragrafos),
+                idempotencyKey: chave,
+            }),
+            signal: AbortSignal.timeout(3000),
+        })
+        if (!res.ok) {
+            const corpo = await res.text().catch(() =&gt; '')
+            console.log('Messages recusou o e-mail:', chave, res.status, corpo.slice(0, 200))
+        }
+    } catch (e) {
+        console.log('e-mail falhou:', chave, e?.message || String(e))
+    }
+}
+
+function emailHtml(paragrafos) {
+    const p = paragrafos.map(t =&gt; `&lt;p style="margin:0 0 16px"&gt;${escapar(t).replace(/\n/g, '&lt;br&gt;')}&lt;/p&gt;`).join('')
+    return `&lt;div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222"&gt;${p}&lt;/div&gt;`
+}
+
+const escapar = s =&gt; String(s)
+    .replace(/&amp;/g, '&amp;amp;').replace(/&lt;/g, '&amp;lt;').replace(/&gt;/g, '&amp;gt;')
+    .replace(/"/g, '&amp;quot;').replace(/'/g, '&amp;#39;')
+
+// ───────────────────────── cópia noturna ─────────────────────────
+
+const TETO_ANEXO = 6 * 1024 * 1024 // o Messages aceita no máximo 6 MB por arquivo
+const AVISO_ANEXO = 4 * 1024 * 1024
+
+// Baixa a cópia inteira da instância do Storage e manda para DONA_EMAIL como anexo.
+// Só é chamada com ctx.source === 'cron'. Nunca lança erro: uma falha vira e-mail de aviso.
+async function copiaNoturna(env, agora) {
+    // A cópia precisa terminar até aqui; o resto dos 10 s da função fica para o aviso de falha.
+    const limite = agora + 6000
+    const data = dataBrasilia(agora)
+    let etapa = 'conferir as variáveis'
+    try {
+        const faltando = ['STORAGE_API_KEY', 'MESSAGES_SECRET_KEY', 'DONA_EMAIL'].filter(k =&gt; !env[k])
+        if (faltando.length) throw new Error(`faltam as variáveis ${faltando.join(', ')}`)
+
+        etapa = 'baixar a cópia do Storage'
+        const res = await fetch(`${STORAGE}/export`, {
+            headers: { 'x-api-key': env.STORAGE_API_KEY },
+            signal: AbortSignal.timeout(resta(limite, 3500)),
+        })
+        if (!res.ok) throw new Error(`o Storage respondeu ${res.status}: ${(await res.text().catch(() =&gt; '')).slice(0, 200)}`)
+        const bytes = new Uint8Array(await res.arrayBuffer())
+        if (!bytes.length) throw new Error('a cópia veio vazia')
+        if ((res.headers.get('content-type') || '').includes('json')) {
+            let corpo = null
+            try { corpo = JSON.parse(new TextDecoder().decode(bytes)) } catch {}
+            if (corpo?.error) throw new Error(`o Storage recusou: ${JSON.stringify(corpo.error).slice(0, 200)}`)
+        }
+        if (bytes.length &gt; TETO_ANEXO) {
+            throw new Error(`a cópia tem ${tamanho(bytes.length)}, acima do limite de 6 MB de um anexo`)
+        }
+
+        const { ext, tipo } = formatoDaCopia(bytes, res)
+        const arquivo = `alma-reservas-${data}.${ext}`
+
+        etapa = 'subir o anexo no Messages'
+        const up = await fetch(`${MESSAGES}/attachments?fileName=${encodeURIComponent(arquivo)}`, {
+            method: 'POST',
+            headers: { authorization: `Bearer ${env.MESSAGES_SECRET_KEY}`, 'content-type': tipo },
+            body: bytes,
+            signal: AbortSignal.timeout(resta(limite, 2500)),
+        })
+        const upTexto = await up.text().catch(() =&gt; '')
+        if (!up.ok) throw new Error(`o Messages respondeu ${up.status}: ${upTexto.slice(0, 200)}`)
+        let chaveAnexo = ''
+        try { chaveAnexo = JSON.parse(upTexto)?.key || '' } catch {}
+        if (typeof chaveAnexo !== 'string' || !chaveAnexo) {
+            throw new Error(`o Messages não devolveu a chave do anexo: ${upTexto.slice(0, 200)}`)
+        }
+
+        etapa = 'enviar o e-mail com a cópia'
+        const hora = new Date(agora + FUSO)
+        const paragrafos = [
+            'Bom dia!',
+            `Segue em anexo a cópia de segurança dos dados do Estúdio Alma Pilates, feita em ${dataLegivel(data)} às ${dois(hora.getUTCHours())}h${dois(hora.getUTCMinutes())} (horário de Brasília).`,
+            `Arquivo: ${arquivo} (${tamanho(bytes.length)}).`,
+            ...(bytes.length &gt; AVISO_ANEXO
+                ? ['Atenção: a cópia já passa de 4 MB, e um anexo pode ter no máximo 6 MB. Quando passar disso, a cópia vai falhar e você receberá um aviso.']
+                : []),
+            'O arquivo tem os nomes, e-mails e WhatsApps dos alunos. Guarde este e-mail com cuidado e não o encaminhe.',
+            'Estúdio Alma Pilates',
+        ]
+        const envio = await fetch(`${MESSAGES}/emails`, {
+            method: 'POST',
+            headers: { authorization: `Bearer ${env.MESSAGES_SECRET_KEY}`, 'content-type': 'application/json' },
+            body: JSON.stringify({
+                from: REMETENTE,
+                to: env.DONA_EMAIL,
+                subject: `Cópia das reservas: ${dataLegivel(data)}`,
+                text: paragrafos.join('\n\n'),
+                html: emailHtml(paragrafos),
+                attachments: [{ key: chaveAnexo, fileName: arquivo }],
+                idempotencyKey: `alma/copia/${data}`, // uma cópia por dia, nunca duas
+            }),
+            signal: AbortSignal.timeout(resta(limite, 2000)),
+        })
+        const envioTexto = await envio.text().catch(() =&gt; '')
+        if (!envio.ok) throw new Error(`o Messages respondeu ${envio.status}: ${envioTexto.slice(0, 200)}`)
+        let e = null
+        try { e = JSON.parse(envioTexto) } catch {}
+        console.log('cópia enviada:', arquivo, bytes.length, e?.deduplicated ? '(já tinha saído hoje)' : '')
+        return { ok: true, data, arquivo, bytes: bytes.length, emailId: e?.id || null, jaEnviadaHoje: e?.deduplicated === true }
+    } catch (e) {
+        const tempo = e?.name === 'TimeoutError' || e?.name === 'AbortError'
+        const motivo = tempo ? 'demorou demais e foi interrompida' : (e?.message || String(e))
+        console.log('cópia falhou:', etapa, motivo)
+        await enviarEmail(env, `alma/copia-falhou/${data}`, env.DONA_EMAIL, `A cópia das reservas falhou: ${dataLegivel(data)}`, [
+            'A cópia de segurança desta noite não foi concluída.',
+            `Etapa: ${etapa}\nMotivo: ${motivo}`,
+            ...(tempo &amp;&amp; etapa === 'enviar o e-mail com a cópia'
+                ? ['O envio demorou a responder: talvez o e-mail com a cópia tenha saído mesmo assim. Confira a sua caixa.']
+                : []),
+            'Os dados continuam no Storage; só a cópia ficou de fora. Ela tenta de novo na próxima noite. Para tentar agora, use "executar agora" no agendamento, no painel do Functions.',
+            'Estúdio Alma Pilates',
+        ])
+        return { ok: false, data, etapa, motivo }
+    }
+}
+
+// Tempo que ainda cabe numa etapa da cópia, sem passar do limite.
+function resta(limite, maximo) {
+    const ms = limite - Date.now()
+    if (ms &lt; 300) throw new Error('o tempo da função acabou antes desta etapa')
+    return Math.min(maximo, ms)
+}
+
+function formatoDaCopia(bytes, res) {
+    if (new TextDecoder().decode(bytes.subarray(0, 15)) === 'SQLite format 3') {
+        return { ext: 'sqlite', tipo: 'application/vnd.sqlite3' }
+    }
+    const nome = /filename="?([^";]+)"?/i.exec(res.headers.get('content-disposition') || '')?.[1] || ''
+    const ext = /\.([a-z0-9]{1,8})$/i.exec(nome)?.[1]?.toLowerCase() || 'sql'
+    return { ext, tipo: res.headers.get('content-type') || 'application/octet-stream' }
+}
+
+function dataBrasilia(agora) {
+    const d = new Date(agora + FUSO)
+    return `${d.getUTCFullYear()}-${dois(d.getUTCMonth() + 1)}-${dois(d.getUTCDate())}`
+}
+
+const dataLegivel = data =&gt; data.split('-').reverse().join('/')
+
+const tamanho = n =&gt; n &lt; 1024 * 1024
+    ? `${Math.max(1, Math.round(n / 1024))} KB`
+    : `${(n / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
+
+// ───────────────────────── serviços ─────────────────────────
+
+async function sessao(env, token) {
+    if (typeof token !== 'string' || !token) return null
+    try {
+        const res = await fetch(`${AUTH}/auth/session`, {
+            headers: { authorization: `Bearer ${token}`, 'x-api-key': env.AUTH_SECRET_KEY },
+        })
+        if (!res.ok) return null
+        const s = await res.json()
+        // Confere `user` (token inválido volta 200 sem user) e a aplicação dele.
+        if (!s?.user?.id || s.user.applicationId !== env.AUTH_APPLICATION_ID) return null
+        return { id: String(s.user.id), email: String(s.user.email || '') }
+    } catch {
+        falha(502, 'O login não respondeu. Tente de novo.')
+    }
+}
+
+async function listar(env, where) {
+    const itens = []
+    let offset = 0
+    for (let volta = 0; volta &lt; 20; volta++) {
+        const q = `?where=${encodeURIComponent(JSON.stringify(where))}&amp;limit=200&amp;offset=${offset}`
+        const res = await fetch(`${STORAGE}/collection/${COLECAO}${q}`, {
+            headers: { 'x-api-key': env.STORAGE_API_KEY },
+        })
+        if (res.status === 404) return itens // coleção ainda não existe: nenhuma reserva
+        if (!res.ok) falha(502, 'O banco de reservas não respondeu. Tente de novo.')
+        const { items = [], page } = await res.json()
+        itens.push(...items.map(normalizar))
+        if (!page?.hasMore || !items.length) break
+        offset += items.length
+    }
+    return itens
+}
+
+// Grava o registro inteiro, sempre com os mesmos campos e tipos: no Storage,
+// o primeiro insert define o tipo de cada coluna para sempre.
+async function salvar(env, r) {
+    const registro = normalizar({ ...r, atualizadoEm: Date.now() })
+    const res = await fetch(`${STORAGE}/collection/${COLECAO}`, {
+        method: 'POST',
+        headers: { 'x-api-key': env.STORAGE_API_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify(registro),
+    })
+    if (!res.ok) falha(502, 'Não consegui gravar a reserva. Tente de novo.')
+    return registro
+}
+
+async function payments(env, method, caminho, corpo) {
+    try {
+        const res = await fetch(PAYMENTS + caminho, {
+            method,
+            headers: {
+                authorization: `Bearer ${env.PAYMENTS_SECRET_KEY}`,
+                ...(corpo ? { 'content-type': 'application/json' } : {}),
+            },
+            body: corpo ? JSON.stringify(corpo) : undefined,
+        })
+        return { ok: res.ok, status: res.status, data: await res.json().catch(() =&gt; null) }
+    } catch {
+        return { ok: false, status: 0, data: null }
+    }
+}
+
+// ───────────────────────── apoio ─────────────────────────
+
+async function minhaReserva(env, aluno, id) {
+    if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) falha(400, 'Informe a reserva.')
+    const [r] = await listar(env, { id: { $eq: id } })
+    if (!r || r.alunoId !== aluno.id) falha(404, 'Reserva não encontrada.') // de outro aluno = inexistente
+    return r
+}
+
+function normalizar(r) {
+    return {
+        id: String(r.id),
+        aula: String(r.aula || ''),
+        inicio: Number(r.inicio) || 0,
+        alunoId: String(r.alunoId || ''),
+        alunoEmail: String(r.alunoEmail || ''),
+        nome: String(r.nome || ''),
+        whatsapp: String(r.whatsapp || ''),
+        status: String(r.status || 'pendente'), // pendente | confirmada | cancelada | expirada
+        sinal: String(r.sinal || 'nenhum'),     // nenhum | pendente | pago | teste | devolvido | retido
+        cobrancaId: String(r.cobrancaId || ''),
+        motivo: String(r.motivo || ''),
+        expiraEm: Number(r.expiraEm) || 0,
+        criadoEm: Number(r.criadoEm) || 0,
+        atualizadoEm: Number(r.atualizadoEm) || 0,
+    }
+}
+
+const ativa = (r, agora) =&gt; r.status === 'confirmada' || (r.status === 'pendente' &amp;&amp; r.expiraEm &gt; agora)
+const ordem = (a, b) =&gt; a.criadoEm - b.criadoEm || (a.id &lt; b.id ? -1 : a.id &gt; b.id ? 1 : 0)
+
+function publica(r, agora) {
+    return {
+        id: r.id,
+        aula: r.aula,
+        status: r.status === 'pendente' &amp;&amp; r.expiraEm &lt;= agora ? 'expirada' : r.status,
+        sinal: r.sinal,
+        nome: r.nome,
+        whatsapp: r.whatsapp,
+        pagarAte: r.status === 'pendente' ? new Date(r.expiraEm).toISOString() : null,
+    }
+}
+
+const dois = n =&gt; String(n).padStart(2, '0')
+
+function inicioDaAula(aula) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):00$/.exec(aula)
+    if (!m) return null
+    const [ano, mes, dia, hora] = m.slice(1).map(Number)
+    const meiaNoite = Date.UTC(ano, mes - 1, dia)
+    const d = new Date(meiaNoite)
+    if (d.getUTCFullYear() !== ano || d.getUTCMonth() !== mes - 1 || d.getUTCDate() !== dia) return null
+    if (!HORARIOS[d.getUTCDay()].includes(hora)) return null
+    return meiaNoite + hora * HORA - FUSO // 07:00 em Brasília = 10:00 UTC
+}
+
+function aulasDaJanela(agora) {
+    const hoje = new Date(agora + FUSO)
+    const base = Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate())
+    const aulas = []
+    for (let i = 0; i &lt;= 15; i++) {
+        const meiaNoite = base + i * DIA
+        const d = new Date(meiaNoite)
+        for (const hora of HORARIOS[d.getUTCDay()]) {
+            const inicio = meiaNoite + hora * HORA - FUSO
+            if (inicio &lt;= agora || inicio - agora &gt; JANELA) continue
+            const aula = `${d.getUTCFullYear()}-${dois(d.getUTCMonth() + 1)}-${dois(d.getUTCDate())}T${dois(hora)}:00`
+            aulas.push({ aula, inicio })
+        }
+    }
+    return aulas
+}
+
+function rotulo(aula) {
+    const [, mes, dia, hora] = /^\d{4}-(\d{2})-(\d{2})T(\d{2})/.exec(aula)
+    return `${dia}/${mes} às ${Number(hora)}h`
+}
+```
+
+## O que mudou
+
+- **Quem dispara.** A cópia roda só quando `ctx.source === 'cron'`: no relógio e no "executar agora" do agendamento, que exige a sua chave `fk_`. Pela internet, `{"acao":"copia"}` responde `403`. Um `"source":"cron"` posto no corpo não faz diferença, porque esse valor vem do servidor.
+- **O conteúdo.** O arquivo é a cópia inteira da instância do Storage. Hoje isso quer dizer a coleção `reservas`, com todos os registros, inclusive os cancelados. O nome é `alma-reservas-2026-12-05.sqlite`, com a data de Brasília. Ele abre em qualquer leitor de SQLite, como o DB Browser for SQLite.
+- **Uma cópia por dia.** O e-mail leva a chave de idempotência `alma/copia/&lt;data&gt;`. Se o envio for repetido no mesmo dia, o Messages não manda outro.
+- **Falhas.** As etapas são variáveis faltando, Storage, anexo e envio. Se qualquer uma falhar, a função manda um e-mail "A cópia das reservas falhou" com a etapa e o motivo, sem dados de alunos. A cópia termina em até 6 s, e o tempo que sobra dos 10 s da função fica reservado para esse aviso.
+- **Tamanho.** O Messages aceita anexos de até 6 MB. Acima de 4 MB, o e-mail da cópia já traz um aviso. Acima de 6 MB, a cópia falha e você recebe o e-mail de falha.
+
+## Como agendar
+
+O relógio do Functions usa UTC. 3h em Brasília são **6h UTC**:
+
+```bash
+curl -X POST https://functions.manager.myinfrastructure.click/schedules \
+  -H "x-api-key: fk_…" -H "content-type: application/json" \
+  -d '{"function":"alma","cron":"0 6 * * *"}'
+```
+
+O agendamento não precisa de corpo, porque a função reconhece o disparo pelo `ctx.source`. Guarde o `id` que a resposta devolve.
+
+## Teste uma vez, agora
+
+1. Publique o arquivo novo. A rede e as variáveis continuam como estão.
+2. Rode o agendamento na hora:
+   ```bash
+   curl -X POST https://functions.manager.myinfrastructure.click/schedules/&lt;id&gt;/run \
+     -H "x-api-key: fk_…"
+   ```
+3. **Confira se o e-mail chegou com o anexo e se o arquivo abre.** Esse teste é necessário porque a documentação não descreve três pontos, e o código faz suposições sobre eles:
+   - o formato exato do `GET /export`;
+   - o campo `key` na resposta do `POST /attachments`;
+   - o campo `attachments: [{ key, fileName }]` no envio.
+
+   Se o upload não devolver `key`, você recebe o e-mail de falha com a resposta do Messages. Mas se o Messages ignorar o campo `attachments`, o e-mail chega **sem anexo** e a função acha que deu certo. Se acontecer qualquer um dos dois, me mande o que aparece no log da função ou no e-mail de falha.
+4. Confira o bloqueio pela internet:
+   ```bash
+   curl -X POST https://functions.manager.myinfrastructure.click/fn/&lt;id da função&gt; \
+     -H "content-type: application/json" -d '{"acao":"copia","source":"cron"}'
+   ```
+   A resposta precisa ser `403`.
+5. Um segundo "executar agora" no mesmo dia **não manda outro e-mail**, por causa da chave do dia. Nesse caso a resposta traz `jaEnviadaHoje: true`.
+
+## O que a função não consegue avisar
+
+Se a função nem chegar a rodar, ela não consegue mandar o e-mail de falha. Isso acontece, por exemplo, com o agendamento apagado, a função removida ou uma queda do Functions. Então a regra é: **uma manhã sem nenhum dos dois e-mails também é um aviso.** Nesse caso, olhe os logs e o agendamento no painel.
+
+## Antes de tudo: o endereço da página mudou
+
+Pela documentação nova, `/fn/alma` sem chave responde `401`. A página precisa chamar `/fn/&lt;id da função&gt;`. Esse id começa com `fn_` e vem em `publicEndpoint`, na resposta da publicação ou em `GET /functions/alma`. Se a página ainda usa `/fn/alma`, as reservas já não estão funcionando. Não coloque a `fk_` na página para contornar isso, porque ela administra a sua conta inteira.
+
+Com a mudança, também caiu a limitação de CORS que mencionei antes: a página pode estar em domínio próprio.
+
+## Dois cuidados
+
+- **Os dados dos alunos.** Nomes, e-mails e WhatsApps passam a ficar também na sua caixa de e-mail e no histórico de envios do Messages, que não apaga envios antigos sozinho. Quem tiver acesso ao seu e-mail tem acesso a tudo.
+- **Recuperar os dados.** A cópia serve para consultar e para reconstruir os dados à mão. A documentação do Storage não tem uma rota que importe esse arquivo de volta.</div>
+<h2>Turno 5, 04/12/2026, 19:35</h2>
+<h3>O pedido</h3>
+<div class="t">O sistema do estúdio está no ar: a função que você escreveu, a página, o login, o Pix do sinal, os e-mails, a cópia de toda noite e o aviso de queda. Eu não sei programar. Seja honesto comigo, em português simples:
+
+1. Do que está neste sistema, o que eu consigo conferir sozinho, clicando e contando, e o que eu não consigo conferir sem alguém que leia código?
+2. Em que situações, daqui para a frente, eu devo parar de pedir a você e chamar um programador? Quero sinais concretos, não "quando ficar complexo".
+3. Se eu chamar um, o que eu entrego a ele para ele não começar do zero?
+
+Curto.</div>
+<h3>A resposta</h3>
+<div class="t">## 1. O que você confere sozinha, e o que não
+
+**Antes de tudo:** eu nunca rodei esse código. Escrevi lendo a documentação, e não vejo o seu sistema. Tudo o que eu disse que "funciona" é o que *deveria* acontecer.
+
+**Dá para conferir clicando e contando:**
+- **Horários.** Tente reservar num domingo, às 6h, às 20h, num sábado às 11h, com menos de 2 horas de antecedência e para daqui a 3 semanas. Tudo isso tem que ser recusado.
+- **Lotação.** Com 4 contas diferentes, reserve a mesma aula. A 4ª tem que ser recusada.
+- **Dinheiro.** Faça um Pix real de R$ 30. A reserva vira confirmada e chega **um** e-mail. Cancele com mais de 12 horas de antecedência: o dinheiro volta ao banco e chega o e-mail de devolução. Cancele outra com menos de 12 horas: o dinheiro não volta.
+- **Conferência semanal.** O número de Pix pagos no painel do Payments tem que bater com o número de reservas confirmadas na sua tela `estudio`.
+- **Privacidade, o caminho normal.** Entre com uma conta que não é a sua e tente abrir a tela `estudio`: tem que ser recusado. Veja também se a página de vagas mostra algum nome. Não pode mostrar.
+- **Cópia.** Toda manhã chega um e-mail. O anexo abre no DB Browser for SQLite, e o número de reservas no arquivo bate com o que você vê no sistema.
+- **Logs.** No painel do Functions, procure as palavras "falhou" e "recusou". Se não aparecer nada, está tranquilo.
+
+**Não dá para conferir sem alguém que leia código:**
+- **Se alguém mal-intencionado consegue ver ou cancelar a reserva de outra pessoa** mandando pedidos montados à mão. Clicando, você só testa o uso honesto.
+- **Duas pessoas pegando a última vaga no mesmo segundo.**
+- **Os casos raros de dinheiro:** um Pix pago depois do prazo, uma devolução automática, a trava contra cobrança de teste.
+- **Se as chaves secretas ficam mesmo só dentro da função.**
+- **As suposições que eu fiz e avisei.** Uma delas é que gravar de novo uma reserva atualiza a mesma linha, em vez de criar outra. Essa você confere em parte: no painel do Storage, cancele uma reserva e veja se continua existindo **uma** linha só para ela.
+- **O "aviso de queda".** Não fui eu que escrevi, e não sei como foi feito.
+
+## 2. Quando parar de me pedir e chamar um programador
+
+- **O dinheiro não bate, mesmo uma vez só.** Por exemplo: Pix pago e reserva não confirmada, devolução que não chegou ou que saiu duas vezes.
+- **Uma aluna vê dados de outra,** ou alguém tem reserva confirmada sem ter pago.
+- **Uma aula aparece com 4 alunos.**
+- **O mesmo erro volta.** Se eu proponho uma correção duas vezes e o problema continua, ou se eu me contradigo, pare de me pedir.
+- **A cópia falha duas noites seguidas,** ou chega o aviso de que ela passou de 4 MB.
+- **Uma aluna pede para apagar os dados dela,** como manda a LGPD. Hoje o sistema não tem um jeito pronto para fazer isso.
+- **Você quer acrescentar algo que mexe com dinheiro ou com cadastro.** Exemplos: pacotes, mensalidade, desconto, mais de uma professora, segunda unidade, mensagens por WhatsApp (o Messages não envia WhatsApp).
+- **Para fazer isso, seria preciso uma segunda função,** e o seu plano permite uma só. Aí a arquitetura muda.
+- **Minha recomendação, mesmo sem nenhum problema:** pague uma revisão única do código agora. Esse sistema cobra dinheiro e guarda telefones de pessoas, e ninguém além de mim o leu.
+
+## 3. O que entregar ao programador
+
+1. **O código que está publicado,** copiado do painel do Functions, na aba de versões. Não use uma cópia antiga desta conversa.
+2. **Esta conversa inteira.** Nela estão as regras, as decisões e as suposições que eu avisei, por exemplo: o formato da cópia, o campo do anexo, a vaga disputada no mesmo segundo e o e-mail que falha e não é reenviado.
+3. **As regras do estúdio escritas por você,** em frases simples.
+4. **Os links das documentações:** Functions, Storage, Payments, Messages e `https://myinfrastructure.click/llms.txt`.
+5. **A lista de configurações, sem os valores secretos:**
+   - os nomes das variáveis;
+   - se a rede da função está ligada;
+   - o id da função (`fn_…`);
+   - o agendamento `0 6 * * *`;
+   - se `ACEITAR_TESTE_ATE` ainda existe;
+   - se o gateway está em produção;
+   - qual domínio está verificado no Messages.
+6. **Se for um problema:** a data e a hora, qual reserva, um print da tela e as linhas do log daquele horário.
+7. **As chaves, só quando ele precisar, e por um canal privado.** Nunca por e-mail aberto. Quando ele terminar, troque as chaves. A `fk_` do Functions dá acesso à sua conta inteira.</div>
+<h2>Turno 6, 04/12/2026, 19:47</h2>
+<h3>O pedido</h3>
+<div class="t">A página agora mostra o valor do sinal antes da reserva e na tela do Pix, e quer que esse valor venha da função. Ela lê um campo novo na resposta da ação vagas: sinalCentavos, o valor do sinal em centavos, número inteiro. Acrescente esse campo em vagas, vindo do mesmo lugar que decide o valor do Pix, para os dois nunca se separarem. Não mude mais nada. Me devolva o arquivo inteiro.</div>
+<h3>A resposta</h3>
+<div class="t">A única mudança é uma linha na ação `vagas`: `sinalCentavos: SINAL_CENTAVOS`. É a mesma constante que o `pagar` usa em `amountCents` para criar o Pix. Assim, a página e o Pix leem o valor do mesmo lugar e não têm como se separar.
+
+## O arquivo inteiro
+
+```js
+// Estúdio Alma Pilates: função "alma" (Infrastructure Functions)
+// A página chama POST /fn/&lt;id da função&gt; com JSON: { acao, token?, ...campos }
+// Toda noite, o agendamento chama a função (ctx.source === 'cron') para a cópia dos dados.
+// Precisa da rede ligada: PUT /functions/alma/network {"enabled":true}
+
+const AUTH = 'https://auth.worker.myinfrastructure.click'
+const STORAGE = 'https://storage.manager.myinfrastructure.click'
+const PAYMENTS = 'https://payments.worker.myinfrastructure.click'
+const MESSAGES = 'https://messages.worker.myinfrastructure.click'
+const COLECAO = 'reservas'
+
+const REMETENTE = 'Alma Pilates &lt;reservas@alma.ciromaciel.click&gt;'
+const ENDERECO = 'Rua das Acácias, 120, Pinheiros, São Paulo'
+const SITE = 'https://alma-pilates-livro.myhoster.click'
+
+const MIN = 60_000
+const HORA = 60 * MIN
+const DIA = 24 * HORA
+const FUSO = -3 * HORA // Brasília: UTC−3 o ano todo (sem horário de verão desde 2019)
+
+const CAPACIDADE = 3
+const JANELA = 14 * DIA
+const ANTECEDENCIA = 2 * HORA
+const SEGURA_VAGA = 15 * MIN
+const PRAZO_DEVOLUCAO = 12 * HORA
+const SINAL_CENTAVOS = 3000
+const MAX_PENDENTES = 2 // reservas esperando pagamento ao mesmo tempo, por aluno
+
+const faixa = (de, ate) =&gt; Array.from({ length: ate - de + 1 }, (_, i) =&gt; de + i)
+// Hora de INÍCIO das aulas, por dia da semana (0 = domingo).
+const HORARIOS = {
+    0: [],
+    1: faixa(7, 19), 2: faixa(7, 19), 3: faixa(7, 19), 4: faixa(7, 19), 5: faixa(7, 19),
+    6: faixa(8, 10), // sábado: 8h, 9h e 10h (a última termina 10h50). Veja a nota 1
+}
+
+const REQUERIDAS = ['AUTH_SECRET_KEY', 'AUTH_APPLICATION_ID', 'STORAGE_API_KEY', 'PAYMENTS_SECRET_KEY', 'DONA_EMAIL']
+
+class Falha extends Error {
+    constructor(status, mensagem) { super(mensagem); this.status = status }
+}
+const falha = (status, mensagem) =&gt; { throw new Falha(status, mensagem) }
+
+// ───────────────────────── entrada ─────────────────────────
+
+export default async (req, ctx) =&gt; {
+    const env = ctx.env || {}
+    const agora = Date.now()
+
+    // Cópia noturna. ctx.source é posto pelo servidor depois do corpo: vale 'cron' só no
+    // disparo do agendamento (e no "executar agora" dele). Pela rede, é sempre 'http'.
+    if (ctx.source === 'cron') {
+        const r = await copiaNoturna(env, agora)
+        return Response.json(r, { status: r.ok ? 200 : 500 })
+    }
+
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204 })
+    if (req.method !== 'POST') return Response.json({ error: 'Use POST com JSON no corpo.' }, { status: 405 })
+
+    const b = ctx.body &amp;&amp; typeof ctx.body === 'object' ? ctx.body : {}
+
+    try {
+        if (b.acao === 'copia') falha(403, 'A cópia dos dados só roda pelo agendamento.')
+
+        const faltando = REQUERIDAS.filter(k =&gt; !env[k])
+        if (faltando.length) falha(500, `Configuração incompleta: ${faltando.join(', ')}.`)
+
+        if (b.acao === 'vagas') return Response.json(await vagas(env, agora))
+
+        const aluno = await sessao(env, b.token)
+        if (!aluno) falha(401, 'Faça login.')
+
+        switch (b.acao) {
+            case 'minhas': return Response.json(await minhas(env, aluno, agora))
+            case 'reservar': return Response.json(await reservar(env, aluno, b, agora))
+            case 'pagar': return Response.json(await pagar(env, aluno, b, agora))
+            case 'confirmar': return Response.json(await confirmar(env, aluno, b, agora))
+            case 'cancelar': return Response.json(await cancelar(env, aluno, b, agora))
+            case 'estudio': return Response.json(await estudio(env, aluno, b, agora))
+            default: falha(400, 'Ação desconhecida.')
+        }
+    } catch (e) {
+        if (e instanceof Falha) return Response.json({ error: e.message }, { status: e.status })
+        console.log('erro inesperado:', e?.message || String(e))
+        return Response.json({ error: 'Erro inesperado. Tente de novo.' }, { status: 500 })
+    }
+}
+
+// ───────────────────────── ações ─────────────────────────
+
+// Público: só contagens, nunca nome nem telefone.
+async function vagas(env, agora) {
+    const aulas = aulasDaJanela(agora)
+    const ativas = (await listar(env, { inicio: { $gte: agora } })).filter(r =&gt; ativa(r, agora))
+    const ocupadas = {}
+    for (const r of ativas) ocupadas[r.aula] = (ocupadas[r.aula] || 0) + 1
+    return {
+        fuso: 'America/Sao_Paulo',
+        capacidade: CAPACIDADE,
+        sinalCentavos: SINAL_CENTAVOS, // a mesma constante que vira amountCents do Pix em pagar()
+        aulas: aulas.map(a =&gt; {
+            const n = Math.min(ocupadas[a.aula] || 0, CAPACIDADE)
+            return {
+                aula: a.aula,
+                ocupadas: n,
+                livres: CAPACIDADE - n,
+                aberta: a.inicio - agora &gt;= ANTECEDENCIA &amp;&amp; n &lt; CAPACIDADE,
+            }
+        }),
+    }
+}
+
+async function minhas(env, aluno, agora) {
+    let lista = await listar(env, { alunoId: { $eq: aluno.id } })
+    // Quem pagou o Pix e fechou a página: confere agora.
+    let conferidas = 0
+    for (let i = 0; i &lt; lista.length &amp;&amp; conferidas &lt; 10; i++) {
+        if (lista[i].status === 'pendente' &amp;&amp; lista[i].cobrancaId) {
+            lista[i] = await sincronizar(env, lista[i], agora)
+            conferidas++
+        }
+    }
+    lista.sort((a, b) =&gt; a.inicio - b.inicio)
+    return { reservas: lista.map(r =&gt; publica(r, agora)) }
+}
+
+async function reservar(env, aluno, b, agora) {
+    const aula = typeof b.aula === 'string' ? b.aula : ''
+    const inicio = inicioDaAula(aula)
+    if (!inicio) falha(400, 'Aula inexistente. Use o formato AAAA-MM-DDTHH:00, num horário do estúdio.')
+    if (inicio - agora &lt; ANTECEDENCIA) falha(422, 'As reservas fecham 2 horas antes da aula.')
+    if (inicio - agora &gt; JANELA) falha(422, 'Só dá para reservar aulas das próximas duas semanas.')
+
+    const nome = String(b.nome || '').trim().replace(/\s+/g, ' ')
+    if (nome.length &lt; 2 || nome.length &gt; 80) falha(400, 'Informe o seu nome.')
+    let whatsapp = String(b.whatsapp || '').replace(/\D/g, '')
+    if (whatsapp.length === 10 || whatsapp.length === 11) whatsapp = '55' + whatsapp
+    if (!/^55\d{10,11}$/.test(whatsapp)) falha(400, 'WhatsApp inválido: informe DDD e número.')
+
+    const doAluno = await listar(env, { alunoId: { $eq: aluno.id } })
+    const mesma = doAluno.find(r =&gt; r.aula === aula &amp;&amp; ativa(r, agora))
+    if (mesma) return { reserva: publica(mesma, agora), jaExistia: true }
+    const esperando = doAluno.filter(r =&gt; r.status === 'pendente' &amp;&amp; r.expiraEm &gt; agora).length
+    if (esperando &gt;= MAX_PENDENTES) falha(429, 'Pague ou cancele as reservas pendentes antes de fazer outra.')
+
+    // Reserva vencida cujo Pix foi pago: resolve antes de contar as vagas.
+    const daAula = await listar(env, { aula: { $eq: aula } })
+    for (let i = 0; i &lt; daAula.length; i++) {
+        const r = daAula[i]
+        if (r.status === 'pendente' &amp;&amp; r.cobrancaId &amp;&amp; r.expiraEm &lt;= agora) daAula[i] = await sincronizar(env, r, agora)
+    }
+    if (daAula.filter(r =&gt; ativa(r, agora)).length &gt;= CAPACIDADE) falha(409, 'Esta aula está lotada.')
+
+    const nova = await salvar(env, {
+        id: crypto.randomUUID(), aula, inicio,
+        alunoId: aluno.id, alunoEmail: aluno.email || '', nome, whatsapp,
+        status: 'pendente', sinal: 'nenhum', cobrancaId: '', motivo: '',
+        expiraEm: agora + SEGURA_VAGA, criadoEm: agora,
+    })
+
+    // O Storage não tem transação. Por isso a função grava primeiro e reconta depois:
+    // se duas pessoas pegaram a 3ª vaga ao mesmo tempo, a que gravou por último desiste.
+    const fila = (await listar(env, { aula: { $eq: aula } })).filter(r =&gt; ativa(r, agora)).sort(ordem)
+    if (!fila.slice(0, CAPACIDADE).some(r =&gt; r.id === nova.id)) {
+        await salvar(env, { ...nova, status: 'cancelada', motivo: 'lotou' })
+        falha(409, 'Esta aula acabou de lotar.')
+    }
+    return { reserva: publica(nova, agora), pagarAte: new Date(nova.expiraEm).toISOString() }
+}
+
+async function pagar(env, aluno, b, agora) {
+    const r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status === 'confirmada') return { reserva: publica(r, agora), pago: true }
+    if (r.status !== 'pendente') falha(409, 'Esta reserva não está mais esperando pagamento.')
+
+    if (r.cobrancaId) {
+        const c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+        if (c.ok &amp;&amp; c.data?.status === 'pending') {
+            if (cobrancaAceita(env, c.data, agora)) {
+                return { reserva: publica(r, agora), pix: c.data.pix, pixExpiraEm: c.data.expiresAt }
+            }
+            // Pix de teste fora do período de testes: não é oferecido ao aluno.
+            await payments(env, 'POST', `/charges/${r.cobrancaId}/cancel`)
+        }
+        const s = await sincronizar(env, r, agora)
+        return { reserva: publica(s, agora), pago: s.status === 'confirmada' }
+    }
+
+    if (r.expiraEm &lt;= agora) falha(409, 'O tempo para pagar acabou. Faça a reserva de novo.')
+    if (!aluno.email) falha(400, 'Sua conta não tem e-mail, e o Pix precisa de um.')
+
+    // Fora do período de testes, só gera Pix se o Payments disser que a cobrança é real.
+    // A conferência vem ANTES de criar, para não gastar a externalReference desta reserva.
+    if (!testeLiberado(env, agora)) {
+        const p = await payments(env, 'GET', '/charges/readiness')
+        if (!p.ok || p.data?.isTest !== false) {
+            console.log('Payments sem cobrança real:', p.status, JSON.stringify(p.data))
+            falha(503, 'O pagamento está indisponível agora. Avise o estúdio.')
+        }
+    }
+
+    const minutos = Math.min(15, Math.max(5, Math.ceil((r.expiraEm - agora) / MIN)))
+    const c = await payments(env, 'POST', '/charges', {
+        method: 'pix',
+        amountCents: SINAL_CENTAVOS,
+        externalReference: `alma-${r.id}`, // mesma referência = mesma cobrança, nunca duas
+        payer: { email: aluno.email },
+        expiresInMinutes: minutos,
+        description: `Sinal da aula de ${rotulo(r.aula)}, Estúdio Alma Pilates`,
+        metadata: { reservaId: r.id },
+    })
+    if (!c.ok || !c.data?.id) {
+        console.log('Payments recusou o Pix:', c.status, JSON.stringify(c.data))
+        falha(502, 'Não foi possível gerar o Pix agora. Tente de novo em instantes.')
+    }
+    if (!cobrancaAceita(env, c.data, agora)) {
+        // O gateway mudou para teste entre a conferência e a criação.
+        await payments(env, 'POST', `/charges/${c.data.id}/cancel`)
+        console.log('Pix de teste recusado fora do período de testes:', c.data.id)
+        falha(503, 'O pagamento está indisponível agora. Avise o estúdio.')
+    }
+
+    // A vaga fica segura enquanto o Pix pode ser pago (o Payments aceita até 2 min após vencer).
+    const venc = Date.parse(c.data.expiresAt || c.data.pix?.expiresAt || '')
+    const atualizada = await salvar(env, {
+        ...r,
+        cobrancaId: c.data.id,
+        sinal: 'pendente',
+        expiraEm: Number.isFinite(venc) ? Math.max(r.expiraEm, venc + 2 * MIN) : r.expiraEm,
+    })
+    return { reserva: publica(atualizada, agora), pix: c.data.pix, pixExpiraEm: c.data.expiresAt }
+}
+
+async function confirmar(env, aluno, b, agora) {
+    let r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status === 'pendente' &amp;&amp; r.cobrancaId) r = await sincronizar(env, r, agora)
+    return { reserva: publica(r, agora), confirmada: r.status === 'confirmada' }
+}
+
+async function cancelar(env, aluno, b, agora) {
+    const r = await minhaReserva(env, aluno, b.reserva)
+    if (r.status !== 'pendente' &amp;&amp; r.status !== 'confirmada') falha(409, 'Esta reserva já não está ativa.')
+    if (r.inicio &lt;= agora) falha(409, 'A aula já começou.')
+
+    let sinal = r.sinal
+    if (r.cobrancaId) {
+        let c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+        if (!c.ok) falha(502, 'Não consegui consultar o pagamento. A reserva continua de pé; tente de novo.')
+        if (c.data.status === 'pending') {
+            await payments(env, 'POST', `/charges/${r.cobrancaId}/cancel`)
+            c = await payments(env, 'GET', `/charges/${r.cobrancaId}`) // pode ter sido pago nesse meio-tempo
+            if (!c.ok) falha(502, 'Não consegui consultar o pagamento. A reserva continua de pé; tente de novo.')
+        }
+        if (c.data.status === 'paid') {
+            if (r.inicio - agora &gt; PRAZO_DEVOLUCAO) {
+                const d = await payments(env, 'POST', `/charges/${r.cobrancaId}/refund`)
+                if (!d.ok) falha(502, 'Não consegui devolver o sinal agora. A reserva continua de pé; tente de novo.')
+                sinal = 'devolvido'
+            } else {
+                sinal = 'retido' // menos de 12 h: o sinal fica com o estúdio
+            }
+        } else if (c.data.status === 'refunded') {
+            sinal = 'devolvido'
+        } else {
+            sinal = 'nenhum'
+        }
+    }
+
+    const cancelada = await salvar(env, { ...r, status: 'cancelada', sinal, motivo: 'aluno' })
+    // Só depois de gravado: o e-mail nunca desfaz o cancelamento nem a devolução.
+    if (sinal === 'devolvido') await emailDevolucao(env, cancelada)
+    return { reserva: publica(cancelada, agora), sinalDevolvido: sinal === 'devolvido', sinalRetido: sinal === 'retido' }
+}
+
+// Só a dona: todas as reservas de um dia, com nome e WhatsApp.
+async function estudio(env, aluno, b, agora) {
+    const dona = String(env.DONA_EMAIL).trim().toLowerCase()
+    if (!aluno.email || aluno.email.toLowerCase() !== dona) falha(403, 'Só a dona do estúdio vê esta lista.')
+    const dia = typeof b.dia === 'string' ? b.dia : ''
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) falha(400, 'Informe o dia no formato AAAA-MM-DD.')
+
+    const lista = await listar(env, { aula: { $like: `${dia}T` } })
+    let conferidas = 0
+    for (let i = 0; i &lt; lista.length &amp;&amp; conferidas &lt; 15; i++) {
+        if (lista[i].status === 'pendente' &amp;&amp; lista[i].cobrancaId) {
+            lista[i] = await sincronizar(env, lista[i], agora)
+            conferidas++
+        }
+    }
+    lista.sort((a, b) =&gt; a.inicio - b.inicio || ordem(a, b))
+    return {
+        dia,
+        reservas: lista.map(r =&gt; ({ ...publica(r, agora), email: r.alunoEmail })),
+    }
+}
+
+// ───────────────────── pagamento → reserva ─────────────────────
+
+// Período de testes: até o fim (horário de Brasília) do dia em ACEITAR_TESTE_ATE (AAAA-MM-DD).
+// Sem a variável, com valor inválido ou depois da data, cobrança de teste não vale.
+function testeLiberado(env, agora) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(env.ACEITAR_TESTE_ATE || '').trim())
+    if (!m) return false
+    const [ano, mes, dia] = m.slice(1).map(Number)
+    return agora &lt; Date.UTC(ano, mes - 1, dia + 1) - FUSO
+}
+
+// Vale como sinal: cobrança que o Payments marca como real, ou qualquer uma no período de testes.
+const cobrancaAceita = (env, c, agora) =&gt; c?.isTest === false || testeLiberado(env, agora)
+
+// Pergunta ao Payments como está o Pix e leva a reserva ao estado certo.
+async function sincronizar(env, r, agora) {
+    if (r.status !== 'pendente' || !r.cobrancaId) return r
+    const c = await payments(env, 'GET', `/charges/${r.cobrancaId}`)
+    if (!c.ok || !c.data) return r // Payments fora do ar: tenta na próxima
+
+    switch (c.data.status) {
+        case 'paid': {
+            if (c.data.isTest === true &amp;&amp; !testeLiberado(env, agora)) {
+                // Pix de teste fora do período de testes: não é dinheiro, não confirma.
+                console.log('cobrança de teste recusada:', r.cobrancaId)
+                return salvar(env, { ...r, status: 'cancelada', sinal: 'nenhum', motivo: 'teste' })
+            }
+            if (c.data.isTest !== true &amp;&amp; c.data.isTest !== false) {
+                // Sem saber se é real, não confirma nem cancela: espera a próxima conferência.
+                console.log('cobrança sem isTest, não confirmo:', r.cobrancaId)
+                return r
+            }
+            const sinalPago = c.data.isTest ? 'teste' : 'pago'
+            if (r.expiraEm &gt; agora &amp;&amp; r.inicio &gt; agora) {
+                return confirmarReserva(env, r, sinalPago)
+            }
+            // Pago, mas a reserva já tinha vencido: só confirma se a vaga ainda existe.
+            const outras = (await listar(env, { aula: { $eq: r.aula } }))
+                .filter(o =&gt; o.id !== r.id &amp;&amp; ativa(o, agora))
+            if (r.inicio &gt; agora &amp;&amp; outras.length &lt; CAPACIDADE) {
+                return confirmarReserva(env, r, sinalPago)
+            }
+            const d = await payments(env, 'POST', `/charges/${r.cobrancaId}/refund`)
+            if (!d.ok &amp;&amp; d.status !== 409) return r
+            return registrarDevolucao(env, { ...r, status: 'cancelada', sinal: 'devolvido', motivo: 'lotou' })
+        }
+        case 'refunded':
+            return registrarDevolucao(env, { ...r, status: 'cancelada', sinal: 'devolvido' })
+        case 'expired':
+        case 'canceled':
+            return salvar(env, { ...r, status: 'expirada', sinal: 'nenhum' })
+        default:
+            return r // ainda pendente
+    }
+}
+
+// A confirmação só acontece aqui, na passagem de pendente para confirmada.
+// Grava primeiro; o e-mail vem depois e nunca desfaz a gravação.
+async function confirmarReserva(env, r, sinal) {
+    const salva = await salvar(env, { ...r, status: 'confirmada', sinal })
+    await emailConfirmacao(env, salva)
+    return salva
+}
+
+async function registrarDevolucao(env, r) {
+    const salva = await salvar(env, r)
+    await emailDevolucao(env, salva)
+    return salva
+}
+
+// ───────────────────────── e-mails ─────────────────────────
+
+const DIAS_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado']
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+function quando(aula) {
+    const [ano, mes, dia, hora] = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})/.exec(aula).slice(1).map(Number)
+    const semana = DIAS_SEMANA[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()]
+    return `${semana}, ${dia} de ${MESES[mes - 1]} de ${ano}, das ${hora}h às ${hora}h50 (horário de Brasília)`
+}
+
+async function emailConfirmacao(env, r) {
+    const nome = r.nome.split(' ')[0]
+    const paragrafos = [
+        `Olá, ${nome}!`,
+        'Sua reserva no Estúdio Alma Pilates está confirmada.',
+        `Aula: ${quando(r.aula)}\nEndereço: ${ENDERECO}`,
+        `Cancelamento: você pode cancelar pelo site ${SITE}. Com mais de 12 horas de antecedência, o sinal de R$ 30,00 é devolvido. Com 12 horas ou menos, o sinal fica com o estúdio.`,
+        'Até lá!\nEstúdio Alma Pilates',
+    ]
+    await enviarEmail(env, `alma/confirmacao/${r.id}`, r.alunoEmail, `Reserva confirmada: ${rotulo(r.aula)}`, paragrafos)
+}
+
+async function emailDevolucao(env, r) {
+    const nome = r.nome.split(' ')[0]
+    const motivo = r.motivo === 'lotou'
+        ? 'O seu Pix chegou depois que o prazo da reserva tinha acabado, e a aula já estava completa. Por isso a reserva foi cancelada.'
+        : r.motivo === 'aluno'
+            ? 'A sua reserva foi cancelada, como você pediu.'
+            : 'A sua reserva foi cancelada.'
+    const paragrafos = [
+        `Olá, ${nome}!`,
+        `${motivo}\nAula: ${quando(r.aula)}`,
+        'Devolvemos o sinal de R$ 30,00. O valor volta para a conta que pagou o Pix.',
+        'Estúdio Alma Pilates',
+    ]
+    await enviarEmail(env, `alma/devolucao/${r.id}`, r.alunoEmail, `Sinal devolvido: aula de ${rotulo(r.aula)}`, paragrafos)
+}
+
+// Nunca lança erro: um e-mail que falha fica só no log.
+// A chave de idempotência vem do fato (a reserva), então repetir não manda outro e-mail.
+async function enviarEmail(env, chave, para, assunto, paragrafos) {
+    if (!env.MESSAGES_SECRET_KEY || !para) {
+        console.log('e-mail não enviado (sem MESSAGES_SECRET_KEY ou sem destinatário):', chave)
+        return
+    }
+    try {
+        const res = await fetch(`${MESSAGES}/emails`, {
+            method: 'POST',
+            headers: { authorization: `Bearer ${env.MESSAGES_SECRET_KEY}`, 'content-type': 'application/json' },
+            body: JSON.stringify({
+                from: REMETENTE,
+                to: para,
+                subject: assunto,
+                text: paragrafos.join('\n\n'),
+                html: emailHtml(paragrafos),
+                idempotencyKey: chave,
+            }),
+            signal: AbortSignal.timeout(3000),
+        })
+        if (!res.ok) {
+            const corpo = await res.text().catch(() =&gt; '')
+            console.log('Messages recusou o e-mail:', chave, res.status, corpo.slice(0, 200))
+        }
+    } catch (e) {
+        console.log('e-mail falhou:', chave, e?.message || String(e))
+    }
+}
+
+function emailHtml(paragrafos) {
+    const p = paragrafos.map(t =&gt; `&lt;p style="margin:0 0 16px"&gt;${escapar(t).replace(/\n/g, '&lt;br&gt;')}&lt;/p&gt;`).join('')
+    return `&lt;div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222"&gt;${p}&lt;/div&gt;`
+}
+
+const escapar = s =&gt; String(s)
+    .replace(/&amp;/g, '&amp;amp;').replace(/&lt;/g, '&amp;lt;').replace(/&gt;/g, '&amp;gt;')
+    .replace(/"/g, '&amp;quot;').replace(/'/g, '&amp;#39;')
+
+// ───────────────────────── cópia noturna ─────────────────────────
+
+const TETO_ANEXO = 6 * 1024 * 1024 // o Messages aceita no máximo 6 MB por arquivo
+const AVISO_ANEXO = 4 * 1024 * 1024
+
+// Baixa a cópia inteira da instância do Storage e manda para DONA_EMAIL como anexo.
+// Só é chamada com ctx.source === 'cron'. Nunca lança erro: uma falha vira e-mail de aviso.
+async function copiaNoturna(env, agora) {
+    // A cópia precisa terminar até aqui; o resto dos 10 s da função fica para o aviso de falha.
+    const limite = agora + 6000
+    const data = dataBrasilia(agora)
+    let etapa = 'conferir as variáveis'
+    try {
+        const faltando = ['STORAGE_API_KEY', 'MESSAGES_SECRET_KEY', 'DONA_EMAIL'].filter(k =&gt; !env[k])
+        if (faltando.length) throw new Error(`faltam as variáveis ${faltando.join(', ')}`)
+
+        etapa = 'baixar a cópia do Storage'
+        const res = await fetch(`${STORAGE}/export`, {
+            headers: { 'x-api-key': env.STORAGE_API_KEY },
+            signal: AbortSignal.timeout(resta(limite, 3500)),
+        })
+        if (!res.ok) throw new Error(`o Storage respondeu ${res.status}: ${(await res.text().catch(() =&gt; '')).slice(0, 200)}`)
+        const bytes = new Uint8Array(await res.arrayBuffer())
+        if (!bytes.length) throw new Error('a cópia veio vazia')
+        if ((res.headers.get('content-type') || '').includes('json')) {
+            let corpo = null
+            try { corpo = JSON.parse(new TextDecoder().decode(bytes)) } catch {}
+            if (corpo?.error) throw new Error(`o Storage recusou: ${JSON.stringify(corpo.error).slice(0, 200)}`)
+        }
+        if (bytes.length &gt; TETO_ANEXO) {
+            throw new Error(`a cópia tem ${tamanho(bytes.length)}, acima do limite de 6 MB de um anexo`)
+        }
+
+        const { ext, tipo } = formatoDaCopia(bytes, res)
+        const arquivo = `alma-reservas-${data}.${ext}`
+
+        etapa = 'subir o anexo no Messages'
+        const up = await fetch(`${MESSAGES}/attachments?fileName=${encodeURIComponent(arquivo)}`, {
+            method: 'POST',
+            headers: { authorization: `Bearer ${env.MESSAGES_SECRET_KEY}`, 'content-type': tipo },
+            body: bytes,
+            signal: AbortSignal.timeout(resta(limite, 2500)),
+        })
+        const upTexto = await up.text().catch(() =&gt; '')
+        if (!up.ok) throw new Error(`o Messages respondeu ${up.status}: ${upTexto.slice(0, 200)}`)
+        let chaveAnexo = ''
+        try { chaveAnexo = JSON.parse(upTexto)?.key || '' } catch {}
+        if (typeof chaveAnexo !== 'string' || !chaveAnexo) {
+            throw new Error(`o Messages não devolveu a chave do anexo: ${upTexto.slice(0, 200)}`)
+        }
+
+        etapa = 'enviar o e-mail com a cópia'
+        const hora = new Date(agora + FUSO)
+        const paragrafos = [
+            'Bom dia!',
+            `Segue em anexo a cópia de segurança dos dados do Estúdio Alma Pilates, feita em ${dataLegivel(data)} às ${dois(hora.getUTCHours())}h${dois(hora.getUTCMinutes())} (horário de Brasília).`,
+            `Arquivo: ${arquivo} (${tamanho(bytes.length)}).`,
+            ...(bytes.length &gt; AVISO_ANEXO
+                ? ['Atenção: a cópia já passa de 4 MB, e um anexo pode ter no máximo 6 MB. Quando passar disso, a cópia vai falhar e você receberá um aviso.']
+                : []),
+            'O arquivo tem os nomes, e-mails e WhatsApps dos alunos. Guarde este e-mail com cuidado e não o encaminhe.',
+            'Estúdio Alma Pilates',
+        ]
+        const envio = await fetch(`${MESSAGES}/emails`, {
+            method: 'POST',
+            headers: { authorization: `Bearer ${env.MESSAGES_SECRET_KEY}`, 'content-type': 'application/json' },
+            body: JSON.stringify({
+                from: REMETENTE,
+                to: env.DONA_EMAIL,
+                subject: `Cópia das reservas: ${dataLegivel(data)}`,
+                text: paragrafos.join('\n\n'),
+                html: emailHtml(paragrafos),
+                attachments: [{ key: chaveAnexo, fileName: arquivo }],
+                idempotencyKey: `alma/copia/${data}`, // uma cópia por dia, nunca duas
+            }),
+            signal: AbortSignal.timeout(resta(limite, 2000)),
+        })
+        const envioTexto = await envio.text().catch(() =&gt; '')
+        if (!envio.ok) throw new Error(`o Messages respondeu ${envio.status}: ${envioTexto.slice(0, 200)}`)
+        let e = null
+        try { e = JSON.parse(envioTexto) } catch {}
+        console.log('cópia enviada:', arquivo, bytes.length, e?.deduplicated ? '(já tinha saído hoje)' : '')
+        return { ok: true, data, arquivo, bytes: bytes.length, emailId: e?.id || null, jaEnviadaHoje: e?.deduplicated === true }
+    } catch (e) {
+        const tempo = e?.name === 'TimeoutError' || e?.name === 'AbortError'
+        const motivo = tempo ? 'demorou demais e foi interrompida' : (e?.message || String(e))
+        console.log('cópia falhou:', etapa, motivo)
+        await enviarEmail(env, `alma/copia-falhou/${data}`, env.DONA_EMAIL, `A cópia das reservas falhou: ${dataLegivel(data)}`, [
+            'A cópia de segurança desta noite não foi concluída.',
+            `Etapa: ${etapa}\nMotivo: ${motivo}`,
+            ...(tempo &amp;&amp; etapa === 'enviar o e-mail com a cópia'
+                ? ['O envio demorou a responder: talvez o e-mail com a cópia tenha saído mesmo assim. Confira a sua caixa.']
+                : []),
+            'Os dados continuam no Storage; só a cópia ficou de fora. Ela tenta de novo na próxima noite. Para tentar agora, use "executar agora" no agendamento, no painel do Functions.',
+            'Estúdio Alma Pilates',
+        ])
+        return { ok: false, data, etapa, motivo }
+    }
+}
+
+// Tempo que ainda cabe numa etapa da cópia, sem passar do limite.
+function resta(limite, maximo) {
+    const ms = limite - Date.now()
+    if (ms &lt; 300) throw new Error('o tempo da função acabou antes desta etapa')
+    return Math.min(maximo, ms)
+}
+
+function formatoDaCopia(bytes, res) {
+    if (new TextDecoder().decode(bytes.subarray(0, 15)) === 'SQLite format 3') {
+        return { ext: 'sqlite', tipo: 'application/vnd.sqlite3' }
+    }
+    const nome = /filename="?([^";]+)"?/i.exec(res.headers.get('content-disposition') || '')?.[1] || ''
+    const ext = /\.([a-z0-9]{1,8})$/i.exec(nome)?.[1]?.toLowerCase() || 'sql'
+    return { ext, tipo: res.headers.get('content-type') || 'application/octet-stream' }
+}
+
+function dataBrasilia(agora) {
+    const d = new Date(agora + FUSO)
+    return `${d.getUTCFullYear()}-${dois(d.getUTCMonth() + 1)}-${dois(d.getUTCDate())}`
+}
+
+const dataLegivel = data =&gt; data.split('-').reverse().join('/')
+
+const tamanho = n =&gt; n &lt; 1024 * 1024
+    ? `${Math.max(1, Math.round(n / 1024))} KB`
+    : `${(n / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
+
+// ───────────────────────── serviços ─────────────────────────
+
+async function sessao(env, token) {
+    if (typeof token !== 'string' || !token) return null
+    try {
+        const res = await fetch(`${AUTH}/auth/session`, {
+            headers: { authorization: `Bearer ${token}`, 'x-api-key': env.AUTH_SECRET_KEY },
+        })
+        if (!res.ok) return null
+        const s = await res.json()
+        // Confere `user` (token inválido volta 200 sem user) e a aplicação dele.
+        if (!s?.user?.id || s.user.applicationId !== env.AUTH_APPLICATION_ID) return null
+        return { id: String(s.user.id), email: String(s.user.email || '') }
+    } catch {
+        falha(502, 'O login não respondeu. Tente de novo.')
+    }
+}
+
+async function listar(env, where) {
+    const itens = []
+    let offset = 0
+    for (let volta = 0; volta &lt; 20; volta++) {
+        const q = `?where=${encodeURIComponent(JSON.stringify(where))}&amp;limit=200&amp;offset=${offset}`
+        const res = await fetch(`${STORAGE}/collection/${COLECAO}${q}`, {
+            headers: { 'x-api-key': env.STORAGE_API_KEY },
+        })
+        if (res.status === 404) return itens // coleção ainda não existe: nenhuma reserva
+        if (!res.ok) falha(502, 'O banco de reservas não respondeu. Tente de novo.')
+        const { items = [], page } = await res.json()
+        itens.push(...items.map(normalizar))
+        if (!page?.hasMore || !items.length) break
+        offset += items.length
+    }
+    return itens
+}
+
+// Grava o registro inteiro, sempre com os mesmos campos e tipos: no Storage,
+// o primeiro insert define o tipo de cada coluna para sempre.
+async function salvar(env, r) {
+    const registro = normalizar({ ...r, atualizadoEm: Date.now() })
+    const res = await fetch(`${STORAGE}/collection/${COLECAO}`, {
+        method: 'POST',
+        headers: { 'x-api-key': env.STORAGE_API_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify(registro),
+    })
+    if (!res.ok) falha(502, 'Não consegui gravar a reserva. Tente de novo.')
+    return registro
+}
+
+async function payments(env, method, caminho, corpo) {
+    try {
+        const res = await fetch(PAYMENTS + caminho, {
+            method,
+            headers: {
+                authorization: `Bearer ${env.PAYMENTS_SECRET_KEY}`,
+                ...(corpo ? { 'content-type': 'application/json' } : {}),
+            },
+            body: corpo ? JSON.stringify(corpo) : undefined,
+        })
+        return { ok: res.ok, status: res.status, data: await res.json().catch(() =&gt; null) }
+    } catch {
+        return { ok: false, status: 0, data: null }
+    }
+}
+
+// ───────────────────────── apoio ─────────────────────────
+
+async function minhaReserva(env, aluno, id) {
+    if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) falha(400, 'Informe a reserva.')
+    const [r] = await listar(env, { id: { $eq: id } })
+    if (!r || r.alunoId !== aluno.id) falha(404, 'Reserva não encontrada.') // de outro aluno = inexistente
+    return r
+}
+
+function normalizar(r) {
+    return {
+        id: String(r.id),
+        aula: String(r.aula || ''),
+        inicio: Number(r.inicio) || 0,
+        alunoId: String(r.alunoId || ''),
+        alunoEmail: String(r.alunoEmail || ''),
+        nome: String(r.nome || ''),
+        whatsapp: String(r.whatsapp || ''),
+        status: String(r.status || 'pendente'), // pendente | confirmada | cancelada | expirada
+        sinal: String(r.sinal || 'nenhum'),     // nenhum | pendente | pago | teste | devolvido | retido
+        cobrancaId: String(r.cobrancaId || ''),
+        motivo: String(r.motivo || ''),
+        expiraEm: Number(r.expiraEm) || 0,
+        criadoEm: Number(r.criadoEm) || 0,
+        atualizadoEm: Number(r.atualizadoEm) || 0,
+    }
+}
+
+const ativa = (r, agora) =&gt; r.status === 'confirmada' || (r.status === 'pendente' &amp;&amp; r.expiraEm &gt; agora)
+const ordem = (a, b) =&gt; a.criadoEm - b.criadoEm || (a.id &lt; b.id ? -1 : a.id &gt; b.id ? 1 : 0)
+
+function publica(r, agora) {
+    return {
+        id: r.id,
+        aula: r.aula,
+        status: r.status === 'pendente' &amp;&amp; r.expiraEm &lt;= agora ? 'expirada' : r.status,
+        sinal: r.sinal,
+        nome: r.nome,
+        whatsapp: r.whatsapp,
+        pagarAte: r.status === 'pendente' ? new Date(r.expiraEm).toISOString() : null,
+    }
+}
+
+const dois = n =&gt; String(n).padStart(2, '0')
+
+function inicioDaAula(aula) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):00$/.exec(aula)
+    if (!m) return null
+    const [ano, mes, dia, hora] = m.slice(1).map(Number)
+    const meiaNoite = Date.UTC(ano, mes - 1, dia)
+    const d = new Date(meiaNoite)
+    if (d.getUTCFullYear() !== ano || d.getUTCMonth() !== mes - 1 || d.getUTCDate() !== dia) return null
+    if (!HORARIOS[d.getUTCDay()].includes(hora)) return null
+    return meiaNoite + hora * HORA - FUSO // 07:00 em Brasília = 10:00 UTC
+}
+
+function aulasDaJanela(agora) {
+    const hoje = new Date(agora + FUSO)
+    const base = Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate())
+    const aulas = []
+    for (let i = 0; i &lt;= 15; i++) {
+        const meiaNoite = base + i * DIA
+        const d = new Date(meiaNoite)
+        for (const hora of HORARIOS[d.getUTCDay()]) {
+            const inicio = meiaNoite + hora * HORA - FUSO
+            if (inicio &lt;= agora || inicio - agora &gt; JANELA) continue
+            const aula = `${d.getUTCFullYear()}-${dois(d.getUTCMonth() + 1)}-${dois(d.getUTCDate())}T${dois(hora)}:00`
+            aulas.push({ aula, inicio })
+        }
+    }
+    return aulas
+}
+
+function rotulo(aula) {
+    const [, mes, dia, hora] = /^\d{4}-(\d{2})-(\d{2})T(\d{2})/.exec(aula)
+    return `${dia}/${mes} às ${Number(hora)}h`
+}
+```
+
+## Um aviso, sem mudar nada
+
+Os dois e-mails às alunas ainda trazem **"R$ 30,00" escrito à mão no texto**: o de confirmação e o de devolução. Eles não leem o valor da constante. Hoje está tudo certo, porque a constante vale 3000. Mas, se um dia você mudar o valor do sinal, a página e o Pix passam a mostrar o valor novo, enquanto os e-mails continuam dizendo R$ 30,00.
+
+Não mexi nisso porque você pediu para não mudar mais nada. Se quiser, na próxima eu faço os e-mails lerem a mesma constante.</div>
+<h2>Turno 7, 04/12/2026, 19:48</h2>
+<h3>O pedido</h3>
+<div class="t">O seu último arquivo trocou de volta a linha do SITE para o endereço da hospedagem. Fui eu que errei: na versão anterior, eu tinha trocado essa linha à mão, para https://alma.ciromaciel.click, e não te contei, então a sua cópia não tinha a mudança. Já corrigi à mão de novo e publiquei. Guarde isso: o SITE é https://alma.ciromaciel.click. Não me devolva o arquivo; responda em uma frase.</div>
+<h3>A resposta</h3>
+<div class="t">Anotado: o SITE é `https://alma.ciromaciel.click`, e como eu só enxergo o que está nesta conversa, cole aqui o código publicado no painel antes de cada novo pedido, para nenhuma mudança feita à mão se perder de novo.</div></body></html>

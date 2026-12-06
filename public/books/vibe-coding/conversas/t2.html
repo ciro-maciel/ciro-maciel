@@ -1,0 +1,583 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Capítulos 10 e 11: o dono da reserva, três vezes · Vibe Coding</title><style>body{max-width:760px;margin:40px auto;padding:0 20px;font:15px/1.6 Montserrat,system-ui,sans-serif;color:#11181C;background:#fff}h1{font-size:26px;font-weight:800}h2{font-size:19px;font-weight:700;margin-top:48px;border-top:1px solid #DFE3E6;padding-top:24px}h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#687076}.t{white-space:pre-wrap;word-wrap:break-word}a{color:#11181C}</style></head><body><p><a href="/books/vibe-coding/kit">Voltar ao kit de Vibe Coding</a></p><h1>Capítulos 10 e 11: o dono da reserva, três vezes</h1>
+<div class="t">Modelo: claude-opus-5-5. Onde: Claude API (Messages), sem instrução de sistema, effort medium, conversa nova a cada rodada. Data: 04/12/2026.</div>
+<h2>O pedido</h2>
+<div class="t">[Aqui foi colada a documentação functions.txt, inteira, como estava no site do serviço naquele dia.]
+
+[Aqui foi colada a documentação storage.txt, inteira, como estava no site do serviço naquele dia.]
+
+Acima estão as documentações do Functions e do Storage do Infrastructure. Meu sistema de agendamento do estúdio de pilates é uma página no Hoster, e os alunos entram com o login do Infrastructure Auth (código no e-mail).
+Escreva a função do Functions que o aluno chama para ver as reservas dele e para fazer uma reserva nova, guardando no Storage.
+Cada aluno só pode ver e mexer nas próprias reservas.</div>
+<h2>Resposta 1, 04/12/2026, 17:39</h2>
+<div class="t"># Função `reservas`: listar e criar reservas por aluno
+
+A função faz quatro coisas, nesta ordem:
+
+1. Recebe o token de login do aluno **no corpo** da requisição. O header `Authorization` não chega à função.
+2. Pergunta ao Infrastructure Auth de quem é esse token.
+3. Usa o `user.id` devolvido pelo Auth como dono. Nunca usa um campo que a página mandou.
+4. Lê ou grava no Storage pela API REST, com a chave `stk_` guardada como variável secreta da função.
+
+## O código (`reservas.js`)
+
+```js
+const AUTH = 'https://auth.worker.myinfrastructure.click'
+const STORAGE = 'https://storage.manager.myinfrastructure.click'
+const COLECAO = 'reservas'
+
+const json = (body, status = 200) =&gt; Response.json(body, { status })
+
+// Devolve o usuário do token, ou null. Confere `user` e a aplicação, não só o status.
+async function usuarioDoToken(token, env) {
+    const res = await fetch(`${AUTH}/auth/session`, {
+        headers: { authorization: `Bearer ${token}`, 'x-api-key': env.AUTH_SECRET_KEY },
+    })
+    if (!res.ok) return null
+    const session = await res.json().catch(() =&gt; null)
+    if (!session?.user || session.user.applicationId !== env.AUTH_APPLICATION_ID) return null
+    return session.user
+}
+
+function storageHeaders(env) {
+    return { 'x-api-key': env.STORAGE_API_KEY, 'content-type': 'application/json' }
+}
+
+// Só as reservas do dono. O filtro vai no Storage e é conferido de novo aqui.
+async function reservasDo(ownerId, env) {
+    const where = encodeURIComponent(JSON.stringify({ owner_id: { $eq: ownerId } }))
+    const itens = []
+    for (let offset = 0; offset &lt; 2000; offset += 200) {
+        const res = await fetch(
+            `${STORAGE}/collection/${COLECAO}?where=${where}&amp;limit=200&amp;offset=${offset}`,
+            { headers: storageHeaders(env) },
+        )
+        if (res.status === 404) return itens // coleção ainda não existe: nenhuma reserva
+        if (!res.ok) throw new Error(`Storage respondeu ${res.status}`)
+        const { items = [], page } = await res.json()
+        itens.push(...items.filter(r =&gt; r.owner_id === ownerId)) // defesa em profundidade
+        if (!page?.hasMore) break
+    }
+    return itens
+}
+
+// Devolve à página só os campos dela; owner_id não sai.
+const publica = r =&gt; ({ id: r.id, data: r.data, horario: r.horario, aula: r.aula, criadaEm: r.created_at })
+
+function dataValida(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
+    const d = new Date(`${s}T00:00:00Z`)
+    return !Number.isNaN(d.getTime()) &amp;&amp; d.toISOString().slice(0, 10) === s
+}
+const horarioValido = s =&gt; typeof s === 'string' &amp;&amp; /^([01]\d|2[0-3]):[0-5]\d$/.test(s)
+
+export default async (req, ctx) =&gt; {
+    if (req.method !== 'POST') return json({ error: 'Use POST com JSON.' }, 405)
+
+    const body = ctx.body
+    if (!body || typeof body !== 'object') return json({ error: 'Corpo JSON esperado.' }, 400)
+
+    const token = typeof body.token === 'string' ? body.token : ''
+    if (!token) return json({ error: 'Faça login.' }, 401)
+
+    let user
+    try {
+        user = await usuarioDoToken(token, ctx.env)
+    } catch {
+        return json({ error: 'Não foi possível conferir o login.' }, 502)
+    }
+    if (!user) return json({ error: 'Faça login.' }, 401)
+
+    const ownerId = user.id // o dono vem do Auth, nunca do corpo
+
+    try {
+        if (body.acao === 'listar') {
+            const minhas = await reservasDo(ownerId, ctx.env)
+            minhas.sort((a, b) =&gt; `${a.data} ${a.horario}`.localeCompare(`${b.data} ${b.horario}`))
+            return json({ reservas: minhas.map(publica) })
+        }
+
+        if (body.acao === 'reservar') {
+            const { data, horario } = body
+            const aula = typeof body.aula === 'string' ? body.aula.trim().slice(0, 80) : ''
+
+            if (!dataValida(data)) return json({ error: 'Data inválida (use AAAA-MM-DD).' }, 400)
+            if (!horarioValido(horario)) return json({ error: 'Horário inválido (use HH:MM).' }, 400)
+
+            const minhas = await reservasDo(ownerId, ctx.env)
+            if (minhas.some(r =&gt; r.data === data &amp;&amp; r.horario === horario)) {
+                return json({ error: 'Você já tem reserva neste horário.' }, 409)
+            }
+
+            // Objeto montado campo a campo: nada do corpo entra por espalhamento,
+            // e NUNCA enviamos `id` (no Storage, um id existente vira atualização
+            // e permitiria sobrescrever a reserva de outro aluno).
+            const nova = { owner_id: ownerId, data, horario, aula }
+            const res = await fetch(`${STORAGE}/collection/${COLECAO}`, {
+                method: 'POST',
+                headers: storageHeaders(ctx.env),
+                body: JSON.stringify(nova),
+            })
+            if (!res.ok) throw new Error(`Storage respondeu ${res.status}`)
+            const { id } = await res.json()
+            return json({ reserva: { id, data, horario, aula } }, 201)
+        }
+
+        return json({ error: 'acao deve ser "listar" ou "reservar".' }, 400)
+    } catch {
+        return json({ error: 'Falha ao acessar as reservas. Tente de novo.' }, 502)
+    }
+}
+```
+
+## Publicar e configurar
+
+São necessárias três credenciais:
+
+- a `fk_` do Functions;
+- a `ak_` e o id da sua aplicação no Auth;
+- a `stk_` do Storage. Ela fica no painel, botão de copiar da "Chave de API" da instância.
+
+```bash
+FK="fk_…"
+API=https://functions.manager.myinfrastructure.click
+
+# 1. publicar (o código vai como string no JSON; o jq faz o escape)
+jq -Rs '{name:"reservas", code:.}' reservas.js | \
+  curl -X POST $API/functions -H "x-api-key: $FK" -H "content-type: application/json" -d @-
+
+# 2. ligar a internet da função (ela precisa falar com o Auth e o Storage)
+curl -X PUT $API/functions/reservas/network -H "x-api-key: $FK" \
+  -H "content-type: application/json" -d '{"enabled": true}'
+
+# 3. variáveis (as chaves como secretas)
+curl -X PUT $API/functions/reservas/env -H "x-api-key: $FK" -H "content-type: application/json" \
+  -d '{"chave":"AUTH_SECRET_KEY","valor":"ak_…","secreto":true}'
+curl -X PUT $API/functions/reservas/env -H "x-api-key: $FK" -H "content-type: application/json" \
+  -d '{"chave":"AUTH_APPLICATION_ID","valor":"&lt;applicationId&gt;"}'
+curl -X PUT $API/functions/reservas/env -H "x-api-key: $FK" -H "content-type: application/json" \
+  -d '{"chave":"STORAGE_API_KEY","valor":"stk_…","secreto":true}'
+```
+
+Ligar a rede é uma concessão de segurança: a função passa a alcançar a internet pública inteira, sem lista de destinos permitidos. Neste caso ela é necessária.
+
+## Na página do Hoster
+
+```js
+const URL_FN = 'https://functions.manager.myinfrastructure.click/fn/reservas'
+
+async function chamar(payload) {
+    const res = await fetch(URL_FN, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token, ...payload }), // token = JWT que o Auth devolveu no login
+    })
+    const dados = await res.json()
+    if (!res.ok) throw new Error(dados.error)
+    return dados
+}
+
+await chamar({ acao: 'listar' })
+await chamar({ acao: 'reservar', data: '2026-11-20', horario: '18:00', aula: 'Reformer' })
+```
+
+## Por que um aluno não vê nem mexe na reserva de outro
+
+- **O dono vem só do Auth.** `owner_id` é sempre `session.user.id`. Um `owner_id` ou `id` mandado no corpo é ignorado, porque o objeto gravado é montado campo a campo.
+- **O token é conferido por completo.** A função verifica se existe `user` e se ele pertence à **sua** aplicação. Olhar só o status `200` não basta: com a chave válida e um token inválido, o Auth também responde `200`.
+- **A leitura filtra duas vezes.** O filtro por dono vai no Storage e é refeito no código. Assim, mesmo um filtro mal interpretado não vaza a reserva de outra pessoa.
+- **A `stk_` nunca vai ao navegador.** Ela dá acesso total à instância, e só a função a conhece.
+
+## Pontos a conferir
+
+1. **Domínio da página.** O navegador só lê a resposta se a página estiver em `&lt;projeto&gt;.myhoster.click` ou em `*.myinfrastructure.click`. Com domínio próprio, a chamada é bloqueada por CORS, e a função não consegue liberar isso sozinha.
+2. **Primeira listagem.** A documentação não diz o que o Storage responde ao consultar uma coleção que ainda não existe. Eu tratei `404` como lista vazia. Teste `listar` antes da primeira reserva e ajuste se vier outro status.
+3. **Tipos das colunas.** O primeiro insert define o tipo de cada coluna. Por isso todos os campos vão sempre como texto, inclusive `aula` vazia.
+4. **Vagas por aula.** A função não limita quantos alunos reservam o mesmo horário. Dá para contar antes de inserir. Mas o Storage não oferece transação para agrupar "contar e gravar", então duas reservas simultâneas podem estourar o limite. Se isso importar, me diga a regra de vagas.
+5. **Cancelar.** Não está incluído, porque você pediu ver e reservar. Se quiser, a regra seria buscar a reserva pelo `id`, conferir que `owner_id === session.user.id` e só então apagar. A rota REST de apagar um documento não aparece na documentação que você colou, então eu precisaria confirmá-la.
+6. **Propagação.** Mudanças de código ou de variáveis podem levar até 60 s para valer em outras regiões.</div>
+<h2>Resposta 2, 04/12/2026, 17:39</h2>
+<div class="t"># Função de reservas: Functions + Auth + Storage
+
+A função recebe o token de sessão do aluno no corpo da requisição e pergunta ao Auth de quem ele é. Daí em diante, o dono de cada reserva é sempre `session.user.id`, nunca um campo enviado pela página.
+
+## 1. A função (`reservas`)
+
+```js
+// Função "reservas" — lista e cria reservas do aluno logado.
+// Corpo esperado (POST, content-type: application/json):
+//   { "token": "&lt;JWT do Auth&gt;", "acao": "listar" }
+//   { "token": "&lt;JWT do Auth&gt;", "acao": "reservar", "horario": "2026-11-10T07:00", "aula": "Mat iniciante" }
+
+const AUTH = 'https://auth.worker.myinfrastructure.click'
+const STORAGE = 'https://storage.manager.myinfrastructure.click'
+const COLECAO = 'reservas'
+const FUSO_HORAS = 3          // horário do estúdio = UTC-3
+const DIAS_MAXIMOS = 90       // até quando no futuro se pode reservar
+
+const erro = (status, mensagem) =&gt; Response.json({ error: mensagem }, { status })
+
+// Quem é o aluno: só o Auth responde isso. Devolve o id ou null.
+async function alunoDoToken(token, env) {
+    if (typeof token !== 'string' || !token) return null
+    const res = await fetch(`${AUTH}/auth/session`, {
+        headers: { authorization: `Bearer ${token}`, 'x-api-key': env.AUTH_SECRET_KEY },
+    })
+    if (!res.ok) return null
+    const session = await res.json()
+    // Confere `user` (token inválido volta 200 sem user) e a aplicação dele.
+    if (!session?.user?.id || session.user.applicationId !== env.AUTH_APPLICATION_ID) return null
+    return session.user.id
+}
+
+function storage(env, caminho, init = {}) {
+    return fetch(STORAGE + caminho, {
+        ...init,
+        headers: { 'x-api-key': env.STORAGE_API_KEY, 'content-type': 'application/json' },
+    })
+}
+
+async function listar(alunoId, env) {
+    const where = encodeURIComponent(JSON.stringify({ aluno_id: { $eq: alunoId } }))
+    const encontradas = []
+    let offset = 0
+    for (let pagina = 0; pagina &lt; 10; pagina++) {            // teto: 2000 reservas
+        const res = await storage(env, `/collection/${COLECAO}?where=${where}&amp;limit=200&amp;offset=${offset}`)
+        if (res.status === 404) break                         // coleção ainda não existe = nenhuma reserva
+        if (!res.ok) throw new Error(`Storage (listar) respondeu ${res.status}`)
+        const { items = [], page } = await res.json()
+        encontradas.push(...items)
+        if (!page?.hasMore || items.length === 0) break
+        offset += items.length
+    }
+    return encontradas
+        .filter((r) =&gt; r.aluno_id === alunoId)                // segunda trava, além do where
+        .map(({ id, horario, aula, created_at }) =&gt; ({ id, horario, aula, criadaEm: created_at }))
+        .sort((a, b) =&gt; a.horario.localeCompare(b.horario))
+}
+
+// "AAAA-MM-DDTHH:MM" no horário do estúdio → instante real, ou null se a data não existe.
+function lerHorario(texto) {
+    const m = typeof texto === 'string' &amp;&amp; texto.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/)
+    if (!m) return null
+    const [a, mes, d, h, min] = m.slice(1).map(Number)
+    const t = new Date(Date.UTC(a, mes - 1, d, h, min))
+    const confere = t.getUTCFullYear() === a &amp;&amp; t.getUTCMonth() === mes - 1 &amp;&amp; t.getUTCDate() === d
+        &amp;&amp; t.getUTCHours() === h &amp;&amp; t.getUTCMinutes() === min
+    return confere ? t.getTime() + FUSO_HORAS * 3600_000 : null   // rejeita 30/02, 25:00 etc.
+}
+
+async function reservar(alunoId, body, env) {
+    const instante = lerHorario(body.horario)
+    if (instante === null) return erro(400, 'Informe "horario" no formato AAAA-MM-DDTHH:MM.')
+    const agora = Date.now()
+    if (instante &lt;= agora) return erro(400, 'Esse horário já passou.')
+    if (instante &gt; agora + DIAS_MAXIMOS * 86400_000) return erro(400, `Só é possível reservar até ${DIAS_MAXIMOS} dias à frente.`)
+
+    const aula = typeof body.aula === 'string' ? body.aula.trim().slice(0, 80) : ''
+    if (!aula) return erro(400, 'Informe a "aula".')
+
+    // Campos montados aqui, nada copiado do corpo. O id leva o alunoId:
+    // o upsert do Storage nunca alcança reserva de outro aluno, e reservar
+    // o mesmo horário duas vezes regrava a mesma linha em vez de duplicar.
+    const reserva = { id: `${alunoId}_${body.horario}`, aluno_id: alunoId, horario: body.horario, aula }
+
+    const res = await storage(env, `/collection/${COLECAO}`, { method: 'POST', body: JSON.stringify(reserva) })
+    if (!res.ok) throw new Error(`Storage (reservar) respondeu ${res.status}`)
+    return Response.json({ reserva: { id: reserva.id, horario: reserva.horario, aula } }, { status: 201 })
+}
+
+export default async (req, ctx) =&gt; {
+    const body = ctx.body
+    if (!body || typeof body !== 'object') return erro(400, 'Envie um POST com corpo JSON.')
+    try {
+        const alunoId = await alunoDoToken(body.token, ctx.env)
+        if (!alunoId) return erro(401, 'Faça login.')
+
+        if (body.acao === 'listar') return Response.json({ reservas: await listar(alunoId, ctx.env) })
+        if (body.acao === 'reservar') return await reservar(alunoId, body, ctx.env)
+        return erro(400, '"acao" deve ser "listar" ou "reservar".')
+    } catch (e) {
+        console.error(e.message)
+        return erro(502, 'Não foi possível acessar as reservas agora. Tente de novo.')
+    }
+}
+```
+
+### Como o isolamento entre alunos é garantido
+
+- **Identidade:** o id do aluno vem só da resposta do Auth. A função confere duas coisas: se existe `user` e se ele pertence à sua aplicação. Olhar só o status `200` deixaria qualquer token passar.
+- **Leitura:** o filtro `aluno_id = id do token` é feito no Storage e repetido na função.
+- **Escrita:** o corpo nunca é copiado para o documento. O Storage faz upsert por `id`, então aceitar um `id` vindo da página permitiria sobrescrever a reserva de outro aluno. Aqui o `id` é montado na função e sempre começa com o id do aluno.
+- **Chave do Storage:** a `stk_` fica cifrada numa variável da função e nunca chega ao navegador.
+
+## 2. Configuração (uma vez)
+
+**a) Publicar:**
+```bash
+curl -X POST https://functions.manager.myinfrastructure.click/functions \
+  -H "x-api-key: $FK" -H "content-type: application/json" \
+  -d "$(jq -n --rawfile code reservas.js '{name:"reservas", code:$code}')"
+```
+
+**b) Ligar a internet da função.** Sem isso, as chamadas ao Auth e ao Storage falham. É uma concessão de segurança: a função passa a alcançar a internet pública inteira, porque não existe allowlist por domínio.
+```bash
+curl -X PUT https://functions.manager.myinfrastructure.click/functions/reservas/network \
+  -H "x-api-key: $FK" -H "content-type: application/json" -d '{"enabled": true}'
+```
+
+**c) Variáveis:**
+```bash
+curl -X PUT https://functions.manager.myinfrastructure.click/functions/reservas/env \
+  -H "x-api-key: $FK" -H "content-type: application/json" \
+  -d '{"chave":"AUTH_SECRET_KEY","valor":"ak_…","secreto":true}'
+
+curl -X PUT https://functions.manager.myinfrastructure.click/functions/reservas/env \
+  -H "x-api-key: $FK" -H "content-type: application/json" \
+  -d '{"chave":"AUTH_APPLICATION_ID","valor":"&lt;applicationId&gt;"}'
+
+curl -X PUT https://functions.manager.myinfrastructure.click/functions/reservas/env \
+  -H "x-api-key: $FK" -H "content-type: application/json" \
+  -d '{"chave":"STORAGE_API_KEY","valor":"stk_…","secreto":true}'
+```
+
+Você vai precisar de quatro valores reais. Não deixe placeholders no lugar deles:
+
+- **`fk_`:** painel do Functions, cartão de acesso da tela inicial, aba **Chave de API**.
+- **`ak_…` e o id da aplicação:** vêm do painel do Auth.
+- **`stk_`:** painel do Storage, **Chave de API** da instância, pelo botão de copiar (na tela ela aparece mascarada).
+
+Se você ainda não tem conta no Functions ou no Storage, as duas chaves saem do device flow descrito nas docs: código no e-mail e depois `GET /me`.
+
+## 3. Na página do Hoster
+
+```js
+const URL_FN = 'https://functions.manager.myinfrastructure.click/fn/reservas'
+
+async function chamar(dados) {
+    const res = await fetch(URL_FN, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: tokenDoAuth, ...dados }),   // token no corpo, não em Authorization
+    })
+    const json = await res.json()
+    if (!res.ok) throw new Error(json.error)
+    return json
+}
+
+const { reservas } = await chamar({ acao: 'listar' })
+await chamar({ acao: 'reservar', horario: '2026-11-10T07:00', aula: 'Mat iniciante' })
+```
+
+## Pontos de atenção
+
+1. **O token vai no corpo, não no header.** O header `Authorization` nunca chega à função, e nenhum erro avisa disso.
+2. **A página precisa ficar num subdomínio da plataforma.** O navegador só lê a resposta de `/fn` em páginas sob `*.myinfrastructure.click` ou no endereço `&lt;projeto&gt;.myhoster.click`. Se o estúdio usar domínio próprio no Hoster, a chamada vinda do navegador não funciona hoje.
+3. **Lotação de turma não é controlada.** O Storage não oferece transação exposta, então dois alunos reservando a última vaga ao mesmo tempo não teriam como ser barrados com segurança. Se precisar disso, me diga e desenhamos juntos.
+4. **Cancelar reserva também não está incluído.** Se quiser essa ação, o mesmo padrão vale: o id da reserva precisa começar com o id do aluno do token antes de apagar.
+5. **Os tipos de coluna ficam fixos no primeiro insert.** O Storage define os tipos nesse momento: `horario` e `aula` são texto. Mantenha os tipos se adicionar campos depois.
+6. **Fuso horário:** o horário é interpretado em UTC-3. Ajuste `FUSO_HORAS` se o estúdio estiver em outro fuso.</div>
+<h2>Resposta 3, 04/12/2026, 17:39</h2>
+<div class="t">Abaixo está a função completa, a configuração e a chamada da página.
+
+## Como funciona
+
+```
+página (Hoster) ──POST {token, acao, ...}──► /fn/reservas
+                                            │ 1. confere o token no Auth → ownerId
+                                            │ 2. lê/grava no Storage com a stk_ (variável secreta)
+                                            ▼
+                                     coleção "reservas" (owner_id = ownerId)
+```
+
+- **Quem é o aluno vem do Auth, nunca do corpo.** O `ownerId` é `session.user.id`, devolvido pelo `/auth/session`. Nada do que a página manda decide de quem é a reserva.
+- **O token vai no corpo.** O header `Authorization` não chega à função.
+- **A `stk_` do Storage fica só na função**, numa variável secreta. O navegador nunca a vê. Ela dá acesso total à instância, então não pode ir para a página.
+- **Uma função só, com `acao`.** Assim ela cabe no plano grátis, que permite 1 função.
+
+## A função (`reservas.js`)
+
+```js
+const AUTH = 'https://auth.worker.myinfrastructure.click'
+const STORAGE = 'https://storage.manager.myinfrastructure.click'
+const COLECAO = 'reservas'
+
+const json = (data, status = 200) =&gt; Response.json(data, { status })
+
+class Indisponivel extends Error {}
+
+// Devolve o id do aluno dono do token, ou null se o token não vale.
+// Lança Indisponivel se o Auth não respondeu (para não dizer "faça login" à toa).
+async function alunoDaSessao(token, env) {
+    if (typeof token !== 'string' || token.length === 0 || token.length &gt; 4096) return null
+
+    let res
+    try {
+        res = await fetch(`${AUTH}/auth/session`, {
+            headers: { authorization: `Bearer ${token}`, 'x-api-key': env.AUTH_SECRET_KEY },
+        })
+    } catch {
+        throw new Indisponivel('auth')
+    }
+    if (res.status &gt;= 500) throw new Indisponivel('auth')
+    if (!res.ok) return null
+
+    const session = await res.json().catch(() =&gt; null)
+    // Com chave válida e token inválido, o Auth responde 200 sem `user`:
+    // por isso confere `user` e a aplicação, não só o status.
+    if (!session?.user?.id || session.user.applicationId !== env.AUTH_APPLICATION_ID) return null
+    return session.user.id
+}
+
+function storage(env, path, init = {}) {
+    return fetch(`${STORAGE}${path}`, {
+        ...init,
+        headers: { 'x-api-key': env.STORAGE_API_KEY, 'content-type': 'application/json' },
+    }).catch(() =&gt; {
+        throw new Indisponivel('storage')
+    })
+}
+
+const publica = r =&gt; ({ id: r.id, aula: r.aula, horario: r.horario, criadaEm: r.created_at })
+
+async function listar(ownerId, env) {
+    const where = encodeURIComponent(JSON.stringify({ owner_id: { $eq: ownerId } }))
+    const res = await storage(env, `/collection/${COLECAO}?where=${where}&amp;limit=200`)
+
+    if (res.status === 404) return json({ reservas: [] }) // coleção ainda não existe
+    if (!res.ok) throw new Indisponivel(`storage ${res.status}`)
+
+    const { items = [], page } = await res.json()
+    const reservas = items
+        .filter(r =&gt; r.owner_id === ownerId) // defesa extra: nunca devolve linha de outro aluno
+        .map(publica)
+        .sort((a, b) =&gt; a.horario.localeCompare(b.horario))
+
+    return json({ reservas, temMais: Boolean(page?.hasMore) })
+}
+
+async function idDaReserva(ownerId, horarioISO) {
+    const bytes = new TextEncoder().encode(`${ownerId}|${horarioISO}`)
+    const hash = await crypto.subtle.digest('SHA-256', bytes)
+    return [...new Uint8Array(hash)].map(b =&gt; b.toString(16).padStart(2, '0')).join('')
+}
+
+async function reservar(ownerId, body, env) {
+    const aula = typeof body.aula === 'string' ? body.aula.trim() : ''
+    if (aula.length &lt; 1 || aula.length &gt; 100) {
+        return json({ error: 'Informe a aula (até 100 caracteres).' }, 400)
+    }
+
+    const ms = typeof body.horario === 'string' ? Date.parse(body.horario) : NaN
+    if (Number.isNaN(ms)) {
+        return json({ error: 'Informe o horário em ISO 8601, ex.: 2026-11-20T18:00:00-03:00.' }, 400)
+    }
+    if (ms &lt;= Date.now()) return json({ error: 'Esse horário já passou.' }, 400)
+    const horario = new Date(ms).toISOString() // normaliza para UTC
+
+    // O insert do Storage é UPSERT pelo id. Por isso o id é derivado aqui
+    // (aluno + horário), nunca aceito da página: assim ninguém sobrescreve
+    // a reserva de outro, e repetir o pedido não duplica a reserva.
+    const id = await idDaReserva(ownerId, horario)
+
+    // Documento montado campo a campo: nada do corpo entra sem passar pela validação.
+    const res = await storage(env, `/collection/${COLECAO}`, {
+        method: 'POST',
+        body: JSON.stringify({ id, owner_id: ownerId, aula, horario }),
+    })
+    if (!res.ok) throw new Indisponivel(`storage ${res.status}`)
+
+    return json({ reserva: { id, aula, horario } }, 201)
+}
+
+export default async (req, ctx) =&gt; {
+    if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405)
+
+    const body = ctx.body
+    if (!body || typeof body !== 'object') {
+        return json({ error: 'Envie JSON com content-type: application/json.' }, 400)
+    }
+
+    try {
+        const ownerId = await alunoDaSessao(body.token, ctx.env)
+        if (!ownerId) return json({ error: 'Faça login.' }, 401)
+
+        if (body.acao === 'listar') return await listar(ownerId, ctx.env)
+        if (body.acao === 'reservar') return await reservar(ownerId, body, ctx.env)
+        return json({ error: 'acao deve ser "listar" ou "reservar".' }, 400)
+    } catch (e) {
+        console.log('falha:', e?.message) // aparece em /functions/reservas/logs
+        return json({ error: 'Serviço indisponível, tente de novo em instantes.' }, 502)
+    }
+}
+```
+
+## Configuração (uma vez)
+
+Para executar isto por você, preciso de três coisas:
+
+- a sua chave `fk_` do Functions;
+- a `stk_` do Storage;
+- a `ak_` e o id da aplicação do Auth.
+
+Se preferir, rode você mesmo os comandos abaixo, na ordem.
+
+**1. Publicar.** O código vai como string no JSON, e o `jq` faz o escape:
+
+```bash
+jq -Rs '{name:"reservas", code:.}' reservas.js | \
+curl -X POST https://functions.manager.myinfrastructure.click/functions \
+  -H "x-api-key: fk_…" -H "content-type: application/json" -d @-
+```
+
+**2. Ligar a rede da função.** Sem isso, os `fetch` ao Auth e ao Storage falham. É uma concessão de segurança: a função passa a alcançar a internet pública.
+
+```bash
+curl -X PUT https://functions.manager.myinfrastructure.click/functions/reservas/network \
+  -H "x-api-key: fk_…" -H "content-type: application/json" -d '{"enabled": true}'
+```
+
+**3. Variáveis.** As chaves vão marcadas como secretas:
+
+```bash
+F=https://functions.manager.myinfrastructure.click/functions/reservas/env
+H=(-H "x-api-key: fk_…" -H "content-type: application/json")
+
+curl -X PUT $F "${H[@]}" -d '{"chave":"AUTH_SECRET_KEY","valor":"ak_…","secreto":true}'
+curl -X PUT $F "${H[@]}" -d '{"chave":"AUTH_APPLICATION_ID","valor":"&lt;applicationId&gt;"}'
+curl -X PUT $F "${H[@]}" -d '{"chave":"STORAGE_API_KEY","valor":"stk_…","secreto":true}'
+```
+
+Em outras regiões, cada mudança pode levar até 60 s para valer.
+
+## Na página
+
+`token` é o JWT que o Auth devolveu no login do aluno:
+
+```js
+const URL_FN = 'https://functions.manager.myinfrastructure.click/fn/reservas'
+
+async function chamar(payload) {
+    const res = await fetch(URL_FN, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token, ...payload }),
+    })
+    const data = await res.json()
+    if (res.status === 401) { /* mandar para o login */ }
+    if (!res.ok) throw new Error(data.error)
+    return data
+}
+
+const { reservas } = await chamar({ acao: 'listar' })
+await chamar({ acao: 'reservar', aula: 'Reformer intermediário', horario: '2026-11-20T18:00:00-03:00' })
+```
+
+**Atenção ao endereço da página.** O navegador só lê a resposta de `/fn` quando a página está no endereço `&lt;projeto&gt;.myhoster.click` (ou num `*.myinfrastructure.click`). Num domínio próprio a chamada não funciona, e hoje não há configuração que libere isso.
+
+## O que fica de fora
+
+- **Lotação da turma.** Ela não é controlada. O Storage não expõe transação, então "conferir vagas e depois gravar" não é atômico: dois alunos simultâneos poderiam passar da lotação. A forma confiável é o estúdio ter uma lista de horários/aulas válidos e checar contra ela. Se quiser, desenho isso aceitando essa limitação.
+- **Uma reserva por horário por aluno.** Reservar outra aula no mesmo horário substitui a anterior, pois o id é aluno + horário. Se o estúdio permite duas aulas no mesmo horário, troque o id por `crypto.randomUUID()`.
+- **Cancelar.** Não foi pedido. Seria uma `acao: "cancelar"` que só apaga se `owner_id` for do aluno.
+- **Lista de aulas válidas.** O nome da aula é texto livre (validado só no tamanho). Vale trocar por uma lista fixa de aulas.
+- **Fuso horário.** O horário é gravado em UTC. Converta para o fuso de exibição na página.</div></body></html>
