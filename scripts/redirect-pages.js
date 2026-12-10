@@ -28,7 +28,7 @@ const DIST = join(ROOT, 'dist')
 
 // The 49 voice pages of Text to Speech, one per Microsoft voice. They left
 // with those voices on 15/10/2026, when the tool moved to Fish Audio
-// (applications, ba9214b6), and Google still shows them.
+// (tools, ba9214b6), and Google still shows them.
 const TEXT_TO_SPEECH_VOICES = [
     'voz-ahmet-turco',
     'voz-alvaro-espanhol-da-espanha',

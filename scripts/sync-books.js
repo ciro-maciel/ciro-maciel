@@ -4,7 +4,7 @@
  *   bun scripts/sync-books.js
  *
  * WHY A COPY AND NOT A BUILD STEP. `learning` is a private repository and the CI
- * that deploys this site only checks out `applications` (see build-tools.js).
+ * that deploys this site only checks out `tools` (see build-tools.js).
  * So the book data, the covers and the online kits are generated here, by
  * hand, and committed: the deploy never needs the other repository. Run it
  * again whenever a book.yml, a cover or a kit changes.

@@ -8,12 +8,12 @@ on:
             - '**.md'
     workflow_dispatch:
     # O repositório tools dispara este deploy quando uma ferramenta
-    # muda (applications/.github/workflows/deploy-tools-website.yml): as ferramentas
+    # muda (tools/.github/workflows/deploy-tools-website.yml): as ferramentas
     # sobem dentro do dist deste site, então não existe deploy só delas.
     repository_dispatch:
         types: [tools-updated]
 
-# NO CANCEL (31/10/2026). A burst of tools-updated (four applications pushes in an hour)
+# NO CANCEL (31/10/2026). A burst of tools-updated (four tools pushes in an hour)
 # cancelled each deploy mid-build, the Sprite runner took minutes to stop, and the next one
 # rebuilt from an unsaved cache. Now the running deploy finishes and at most one waits,
 # already on the newest main: GitHub keeps only the latest pending run of the group.
@@ -54,7 +54,7 @@ jobs:
             # (23/10/2026). `blob:none` busca só os arquivos dessas pastas.
             - uses: actions/checkout@v4
               with:
-                  repository: ciro-maciel/applications
+                  repository: ciro-maciel/tools
                   path: .tools
                   ssh-key: ${{ secrets.APPLICATIONS_DEPLOY_KEY }}
                   sparse-checkout: |

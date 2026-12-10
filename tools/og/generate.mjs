@@ -60,7 +60,7 @@ const CARDS = {
             '<span>Ela não sai da sua máquina.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/generate-password/website'],
+        dirs: ['../tools/apps/generate-password/website'],
     },
     'compare-timezones': {
         title: 'Fusos horários',
@@ -70,7 +70,7 @@ const CARDS = {
             '<span>de verão incluído.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/compare-timezones/website'],
+        dirs: ['../tools/apps/compare-timezones/website'],
     },
     'remove-background': {
         title: 'Remover fundo',
@@ -80,7 +80,7 @@ const CARDS = {
             '<span>não sai da sua máquina.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/remove-background/website'],
+        dirs: ['../tools/apps/remove-background/website'],
     },
     'generate-background': {
         title: 'Gerador de fundos',
@@ -90,7 +90,7 @@ const CARDS = {
             '<span>até 8K.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/generate-background/website'],
+        dirs: ['../tools/apps/generate-background/website'],
     },
     'explore-s3': {
         title: 'Explorador de S3',
@@ -100,7 +100,7 @@ const CARDS = {
             '<span>sem servidor no meio.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/explore-s3/website'],
+        dirs: ['../tools/apps/explore-s3/website'],
     },
     'data-to-chart': {
         title: 'CSV em gráfico',
@@ -110,7 +110,7 @@ const CARDS = {
             '<span>para baixar ou usar por link.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/data-to-chart/website'],
+        dirs: ['../tools/apps/data-to-chart/website'],
     },
     'text-to-speech': {
         title: 'Texto em voz',
@@ -120,7 +120,7 @@ const CARDS = {
             '<span>e 18 idiomas. Baixe o MP3.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/text-to-speech/website'],
+        dirs: ['../tools/apps/text-to-speech/website'],
     },
     'web-to-markdown': {
         title: 'Página em Markdown',
@@ -130,7 +130,7 @@ const CARDS = {
             '<span><b>pronto para uma IA</b>.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/web-to-markdown/website'],
+        dirs: ['../tools/apps/web-to-markdown/website'],
     },
     'train-gpt': {
         title: 'Treine um GPT',
@@ -140,7 +140,7 @@ const CARDS = {
             '<span>com <b>cada número</b> à vista.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/train-gpt/website'],
+        dirs: ['../tools/apps/train-gpt/website'],
     },
     'receive-email': {
         title: 'E-mail temporário',
@@ -150,7 +150,7 @@ const CARDS = {
             '<span>o código e <b>jogar fora</b>.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/receive-email/website'],
+        dirs: ['../tools/apps/receive-email/website'],
     },
     'follow-news': {
         title: 'Suas notícias',
@@ -160,7 +160,7 @@ const CARDS = {
             '<span>com todas as fontes.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/follow-news/website'],
+        dirs: ['../tools/apps/follow-news/website'],
     },
     feeds: {
         title: 'Feeds',
@@ -170,7 +170,7 @@ const CARDS = {
             '<span><b>baixe</b> vídeo e transcrição.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/feeds/website'],
+        dirs: ['../tools/apps/feeds/website'],
     },
     'generate-favicon': {
         title: 'Gerador de favicon',
@@ -180,7 +180,7 @@ const CARDS = {
             '<span>que muda no modo escuro.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/generate-favicon/website'],
+        dirs: ['../tools/apps/generate-favicon/website'],
     },
     pomodoro: {
         title: 'Pomodoro',
@@ -190,7 +190,7 @@ const CARDS = {
             '<span>da página. Grátis.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/pomodoro/website'],
+        dirs: ['../tools/apps/pomodoro/website'],
     },
     history: {
         title: 'History',
@@ -200,7 +200,7 @@ const CARDS = {
             '<span><b>frase que você lembra</b>.</span>',
         tagFz: 44,
         domain: 'ciromaciel.click/tools',
-        dirs: ['../applications/apps/history/website'],
+        dirs: ['../tools/apps/history/website'],
     },
 }
 

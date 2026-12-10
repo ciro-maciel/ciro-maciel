@@ -30,7 +30,7 @@ export const VSCODE = {
         gatewayId: 'cdc89a9a-9d91-4a9d-b327-4d8f2c95d7a3',
     },
 
-    // What the license server allows a day (applications/apps/vscode-pro/manager, LIVE_DAILY_REQUESTS).
+    // What the license server allows a day (tools/apps/vscode-pro/manager, LIVE_DAILY_REQUESTS).
     dailyRequests: 50,
     model: 'Claude Haiku 5.5',
 

@@ -303,7 +303,7 @@ export const FOOTER_SECTIONS = [
  * the social channels and the copyright line. `components/SiteFooter.jsx`
  * draws it on the site, and every tool page at /tools/<id> draws the same
  * thing: `scripts/sync-footer.js` writes this object, links made absolute,
- * into `applications/shared/site-footer/`. Change the footer here, never there.
+ * into `tools/shared/site-footer/`. Change the footer here, never there.
  */
 export const FOOTER = {
     name: SITE.name,

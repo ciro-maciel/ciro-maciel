@@ -7,7 +7,7 @@
  *
  * WHERE EACH FACT COMES FROM.
  *   - Our apps: the README.pt-BR.md of each repository (github.com/ciro-maciel/
- *     <repo>) and the app's own page (applications/apps/<id>/website/src/
+ *     <repo>) and the app's own page (tools/apps/<id>/website/src/
  *     content.js), which were checked against the code.
  *   - The competitors: the official site, pricing page, Mac App Store page or
  *     GitHub repository, read on the date each page's `sources.note` gives.

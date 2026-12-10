@@ -4,7 +4,7 @@
  *   bun scripts/seo-guard.js
  *
  * Every HTML file in dist comes from one of several writers: prerender.js, prerender-legal.js,
- * prerender-tools.js (the tools, whose head is written in the applications repository) and
+ * prerender-tools.js (the tools, whose head is written in the tools repository) and
  * redirect-pages.js. An audit of the 568 pages of the six sites on 31/10/2026 found heads that
  * broke the house's standard here and nowhere else: titles of up to 109 characters, descriptions
  * of up to 227, pages with no share card, no Twitter card or no JSON-LD. This step applies the

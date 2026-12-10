@@ -7,7 +7,7 @@
  * search pages, a short text kept off screen for crawlers. A crawler that does
  * not run JavaScript (Bing, Brave, the chat assistants that search them) read
  * about 500 characters per page, and 229 of the 234 addresses of the site were
- * unknown to Google on 09/10/2026 (applications/docs/2026-10-09-generate-background-seo.md).
+ * unknown to Google on 09/10/2026 (tools/docs/2026-10-09-generate-background-seo.md).
  * Text kept off screen for crawlers is also what our own SEO rules forbid.
  *
  * So this step serves `dist` the way the Hoster does, opens every tool page and

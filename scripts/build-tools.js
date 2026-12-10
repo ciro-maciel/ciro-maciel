@@ -2,7 +2,7 @@
  * As ferramentas de ciromaciel.click/tools, montadas a partir do repositório
  * `tools`.
  *
- * O padrão está em `applications/docs/2026-09-22-padrao-das-ferramentas.md`.
+ * O padrão está em `tools/docs/2026-09-22-padrao-das-ferramentas.md`.
  * O que importa aqui:
  *
  * - SÓ ENTRA QUEM TEM `tool.json`. A pasta `apps/<id>/` sem ele não está
@@ -33,7 +33,7 @@
  * No CI o cache vem do `actions/cache` (deploy-website.yml). Para forçar tudo
  * de novo: apague `.cache/tools`, ou rode com `TOOLS_CACHE=off`.
  *
- * ONDE ESTÁ O REPOSITÓRIO `applications` (ex-`tools`): `TOOLS_REPO_DIR`, ou a pasta vizinha
+ * ONDE ESTÁ O REPOSITÓRIO `tools`: `TOOLS_REPO_DIR`, ou a pasta vizinha
  * `../tools` — é assim que os dois repositórios ficam lado a lado na
  * máquina de quem desenvolve. Com a variável definida (o CI define), não
  * achar o repositório é erro. Sem ela, é aviso: dá para mexer no site sem ter
@@ -58,7 +58,7 @@ const exists = path =>
     )
 
 const explicit = Boolean(process.env.TOOLS_REPO_DIR)
-const TOOLS_REPO = resolve(process.env.TOOLS_REPO_DIR || join(ROOT, '..', 'applications'))
+const TOOLS_REPO = resolve(process.env.TOOLS_REPO_DIR || join(ROOT, '..', 'tools'))
 const TOOLS_DIR = join(TOOLS_REPO, 'apps')
 
 export const CACHE_DIR = join(ROOT, '.cache', 'tools')
@@ -72,7 +72,7 @@ const IS_CACHE_ON = process.env.TOOLS_CACHE !== 'off'
  * without this, a visit to /tools/<id> was never counted, and the panel only
  * showed /tools. The tag is copied from website/index.html — one `data-site`,
  * one place — and enters the fingerprint, so a new id rebuilds the tools.
- * (applications/docs/2026-10-23-analytics-das-ferramentas.md)
+ * (tools/docs/2026-10-23-analytics-das-ferramentas.md)
  */
 const TRACKER = (await readFile(join(ROOT, 'index.html'), 'utf-8')).match(/<script\b[^>]*analytics\.worker\.myoperations\.click\/tracker\.js[\s\S]*?<\/script>/)?.[0]
 // Builds at once. Each is a vite build of its own, mostly one core. IN CI, ONE
@@ -210,7 +210,7 @@ export async function fingerprint(tool) {
 
 /*
  * ONE INSTALL FOR ALL THE TOOLS (30/10/2026). The tools' websites are members
- * of the `applications` workspace: one `bun install` at its root, one shared
+ * of the `tools` workspace: one `bun install` at its root, one shared
  * node_modules (898 MB, against 6 GB for twenty separate ones). Until this
  * date each tool installed on its own, and parallel installs half-extracted
  * packages in bun's shared cache (a corrupt rollup, an @aws-sdk/client-s3
@@ -353,7 +353,7 @@ async function writeBoot(target) {
 
 /**
  * AS PÁGINAS DE BUSCA: `tools/<id>/<slug>`, uma por pergunta que as pessoas
- * fazem ao Google. A casca que as mostra está em `applications/shared/
+ * fazem ao Google. A casca que as mostra está em `tools/shared/
  * searchPages.js`; aqui elas viram arquivos.
  *
  * Cada página é o `index.html` da ferramenta com título, descrição, canonical

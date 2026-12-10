@@ -13,11 +13,11 @@ import './site-footer.css'
  *
  * ONE SOURCE. This file, `site-footer.css` and `FOOTER` in data/catalog.js are
  * the footer. `scripts/sync-footer.js` copies the two files into
- * `applications/shared/site-footer/` and writes `FOOTER` there as JSON with
+ * `tools/shared/site-footer/` and writes `FOOTER` there as JSON with
  * absolute links (a tool is another app: `/about` there would fall on
  * `/tools/<id>/about`). The site build runs the sync before it builds the
  * tools, so a deploy never ships a stale footer; `bun scripts/sync-footer.js
- * --check` says whether the committed copy in `applications` drifted.
+ * --check` says whether the committed copy in `tools` drifted.
  *
  * SO THIS FILE IMPORTS ONLY what every tool has too: the kit, Mantine and the
  * Tabler icons. No router: a link with `component` (the site's `Link`) gets

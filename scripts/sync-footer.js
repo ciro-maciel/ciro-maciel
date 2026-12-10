@@ -13,22 +13,22 @@
  *   src/components/site-footer.css  as duas correções de layout dele
  *   src/data/catalog.js (FOOTER)    as colunas, os canais, a frase
  *
- * Este script escreve em `applications/shared/site-footer/` os dois arquivos,
+ * Este script escreve em `tools/shared/site-footer/` os dois arquivos,
  * copiados, e o `FOOTER` como `footer.json`, com os links ABSOLUTOS para
  * https://ciromaciel.click: a ferramenta é outro app, e `/about` lá cairia em
  * `/tools/<id>/about`. Os três levam a marca de gerado; editar lá não adianta.
  *
  * QUANDO RODA. No `postbuild` do site, antes de as ferramentas serem
  * construídas: um deploy nunca sai com o rodapé velho, mesmo que a cópia
- * commitada em `applications` esteja atrasada. A cópia commitada existe para
+ * commitada em `tools` esteja atrasada. A cópia commitada existe para
  * o build avulso de uma ferramenta (`bun run build` em apps/<id>/website).
  *
  *   bun scripts/sync-footer.js           escreve a cópia
  *   bun scripts/sync-footer.js --check   só compara; sai 1 se ela divergiu
  *
- * Mudou o rodapé? Rode o script e commite `applications/shared/site-footer/`.
+ * Mudou o rodapé? Rode o script e commite `tools/shared/site-footer/`.
  *
- * ONDE ESTÁ `applications`: `TOOLS_REPO_DIR`, ou a pasta vizinha — a mesma
+ * ONDE ESTÁ `tools`: `TOOLS_REPO_DIR`, ou a pasta vizinha — a mesma
  * regra de scripts/build-tools.js. Sem a variável e sem a pasta, é aviso.
  */
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -39,7 +39,7 @@ import { SITE } from '../src/data/site.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const isExplicit = Boolean(process.env.TOOLS_REPO_DIR)
-const TOOLS_REPO = resolve(process.env.TOOLS_REPO_DIR || join(ROOT, '..', 'applications'))
+const TOOLS_REPO = resolve(process.env.TOOLS_REPO_DIR || join(ROOT, '..', 'tools'))
 const TARGET = join(TOOLS_REPO, 'shared', 'site-footer')
 const isCheck = process.argv.includes('--check')
 
@@ -94,7 +94,7 @@ for (const [name, content] of Object.entries(await files())) {
 }
 
 if (isCheck && stale.length) {
-    console.error(`✗ sync-footer: o rodapé das ferramentas divergiu do site (${stale.join(', ')}). Rode bun scripts/sync-footer.js e commite applications/shared/site-footer/.`)
+    console.error(`✗ sync-footer: o rodapé das ferramentas divergiu do site (${stale.join(', ')}). Rode bun scripts/sync-footer.js e commite tools/shared/site-footer/.`)
     process.exit(1)
 }
 console.log(stale.length ? `✓ rodapé das ferramentas atualizado: ${stale.join(', ')}` : '✓ rodapé das ferramentas igual ao do site')

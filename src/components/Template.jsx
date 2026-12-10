@@ -38,7 +38,7 @@ export function Template() {
             </main>
 
             {/* THE FOOTER (SiteFooter.jsx): the same one on every tool page
-                at /tools/<id>, synced into `applications` by
+                at /tools/<id>, synced into `tools` by
                 scripts/sync-footer.js. The data is FOOTER in data/catalog.js. */}
             <SiteFooter footer={FOOTER} />
         </Layout>
