@@ -95,4 +95,14 @@ describe('the free guides', () => {
             for (const sentence of text.split(/(?<=[.;])\s/)) expect(sentence).not.toMatch(promisesFound)
         }
     })
+
+    test('vol. 16 has a guide with the ten checks in order, none asking for code or a terminal', () => {
+        const guide = guidesOfBook('vibe-coding').find(item => item.slug === 'as-dez-conferencias-antes-de-por-o-sistema-no-ar')
+        expect(guide).toBeDefined()
+        // Every check from 1 to 10 is named once, in order, across pages 2 to 9 (1-2 and 3-4 share a page).
+        const named = guide.pages.flatMap(page => [...page.matchAll(/Conferências? (\d+)(?: e (\d+))?/g)].flatMap(m => [m[1], m[2]].filter(Boolean)))
+        expect(named.map(Number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+        // The promise the request made: nobody has to read code or open a terminal, and the guide says so.
+        expect(guide.promise).toContain('Nenhuma pede ler código, nenhuma pede terminal')
+    })
 })

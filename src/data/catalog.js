@@ -89,6 +89,7 @@ export const LINK_NAMES = {
     'do-primeiro-visitante-ao-cliente': 'visitante',
     'forward-deployed-engineer': 'fde',
     'forward-deployed-marketer': 'fdm',
+    'vibe-coding': 'vibe-coding',
 }
 
 export const shortLink = (door, slug) => (LINK_NAMES[slug] ? `https://go.mymarketing.click/${door}-${LINK_NAMES[slug]}` : null)

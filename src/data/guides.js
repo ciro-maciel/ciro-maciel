@@ -311,6 +311,33 @@ export const GUIDES = [
             description: 'O llms.txt é a página do produto para o agente de IA ler antes de agir. Não faz o site ser achado; o que entra, o que não existe e como conferir. Guia grátis.',
         },
     },
+    {
+        // Vol. 16 (Vibe Coding): the ten checks before going live, from chapters 5, 6, 9, 10, 11 and 13 and the closing
+        // "Dez conferências antes de abrir", each with its "pronto quando", none reading code, none in a terminal. The
+        // structure was approved by the Ciro on 12/12/2026; the payment check (chapter 12) stays in the book. The angle
+        // is not vol. 10's (what the prototype hides): here the person checks alone, on the screen, before opening.
+        book: 'vibe-coding',
+        slug: 'as-dez-conferencias-antes-de-por-o-sistema-no-ar',
+        form: 'f_WQWQ',
+        title: 'As dez conferências antes de pôr o sistema no ar',
+        promise: 'Dez conferências para fazer na véspera de mandar o link do sistema a alguém, cada uma com o que conta como pronto. Nenhuma pede ler código, nenhuma pede terminal.',
+        tension: 'A IA diz que está pronto, e a tela funciona. Antes de abrir para a primeira pessoa de verdade, falta saber se dá para voltar, se a chave secreta ficou fora da página, se uma conta alcança o que é da outra e se o aviso chega quando o sistema cai. Este guia dá o gesto de cada conferência e o que conta como pronto.',
+        forWhom: 'Para quem constrói um sistema conversando com a IA e vai abri-lo a outras pessoas, sem saber programar.',
+        pages: [
+            'Conferências 1 e 2: voltar uma versão pelo histórico, sem pedir à IA, e a cópia do projeto fora da ferramenta',
+            'Conferências 3 e 4: o caminho de quem usa, clicado, e o número da tela conferido à mão',
+            'Conferência 5: nenhuma chave secreta na página',
+            'Conferência 6: ninguém entra sem direito',
+            'Conferência 7: cada pessoa só alcança o que é dela',
+            'Conferência 8: a cópia dos dados, baixada e aberta',
+            'Conferência 9: o endereço e o e-mail são seus',
+            'Conferência 10: você sabe que quebrou antes de quem usa',
+        ],
+        seo: {
+            title: 'Vibe coding: 10 conferências antes de pôr o sistema no ar',
+            description: 'Guia grátis em PDF: dez conferências para fazer antes de abrir o sistema feito com IA, cada uma com o que conta como pronto, sem ler código e sem terminal.',
+        },
+    },
 ]
 
 export const guidePath = guide => `/books/${guide.book}/guides/${guide.slug}`

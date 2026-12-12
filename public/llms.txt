@@ -560,6 +560,8 @@ Nos anos 1990, saber usar o computador virou linha obrigatória no currículo. O
   - A trilha de 15 passos, um por capítulo, com o "pronto quando" de cada um para marcar.
   - O que se preenche uma vez e entra em todo pedido: o que o seu sistema faz; quem vai usar.
   - 2 modelos prontos para colar ou imprimir.
+- Guia gratuito em PDF, dez páginas, enviado por e-mail: As dez conferências antes de pôr o sistema no ar, https://ciromaciel.click/books/vibe-coding/guides/as-dez-conferencias-antes-de-por-o-sistema-no-ar
+  - O que ele resolve: Dez conferências para fazer na véspera de mandar o link do sistema a alguém, cada uma com o que conta como pronto. Nenhuma pede ler código, nenhuma pede terminal.
 - A pergunta da capa: A IA fez o app na sua tela. Ele aguenta outra pessoa?
 - Resumo: Como conversar com a IA para construir: pedir, conferir o que ela diz que fez, desfazer sem medo e chegar ao sistema no ar com login, dados e cobrança. Conversas reais com data, sem promessa de app pronto.
 - Para quem é: Para quem cria app e sistema conversando com a IA sem ser programador: quem resolve um problema do próprio trabalho, o dono de pequeno negócio que quer tirar da planilha o que controla, e quem começa agora com um agente aberto.
