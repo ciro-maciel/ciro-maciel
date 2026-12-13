@@ -338,6 +338,52 @@ export const GUIDES = [
             description: 'Guia grátis em PDF: dez conferências para fazer antes de abrir o sistema feito com IA, cada uma com o que conta como pronto, sem ler código e sem terminal.',
         },
     },
+    {
+        book: 'do-primeiro-visitante-ao-cliente',
+        slug: 'onde-o-seu-cliente-desiste',
+        form: 'f_QEF5',
+        title: 'Onde o seu cliente desiste: as seis estações do caminho até a compra',
+        promise: 'As seis estações por que passa quem chega ao seu negócio, a peça que cada uma pede, e o mapa que mostra em qual delas as pessoas param.',
+        tension: 'O negócio está no ar e o que vem é silêncio. A primeira conclusão costuma ser a errada: o produto não presta, o preço está alto. Quase sempre, ninguém chegou até lá para decidir. Este guia mostra o caminho de seis estações, o que conta como pronto em cada uma e como achar a primeira a consertar.',
+        forWhom: 'Para quem tem um negócio no ar e quer saber por que as pessoas não chegam, não ficam ou não compram.',
+        pages: [
+            'O caminho em seis estações, e a pergunta que decide: em que estação as pessoas param',
+            'Encontrar: uma pergunta do cliente por texto, respondida no primeiro parágrafo, e o buscador avisado',
+            'Entender: a página que abre pela tensão, nas palavras da pessoa, e o teto do que se pode afirmar',
+            'Experimentar: dar antes de pedir, algo útil e inteiro, sem cadastro',
+            'Deixar o contato: o formulário só com o necessário, o consentimento com prova e a confirmação dupla',
+            'Saber de onde veio: um link por peça, com a origem indo até o formulário',
+            'Comprar: o preço que sobe quando a pessoa bate no limite, conferido com uma compra de teste',
+            'Voltar e medir: a ficha preenchida pelos sistemas, o pós-venda que pergunta e o mapa do seu negócio',
+        ],
+        seo: {
+            title: 'Onde o cliente desiste: as 6 estações até a compra, guia grátis',
+            description: 'Guia grátis em PDF: as seis estações do caminho até a compra, a peça de cada uma e como achar em qual o seu cliente para, sem inventar número.',
+        },
+    },
+    {
+        book: 'forward-deployed-marketer',
+        slug: 'ia-no-time-de-marketing',
+        form: 'f_85B9',
+        title: 'IA no time de marketing: o primeiro fluxo que o time usa toda semana',
+        promise: 'O trabalho de levar a IA ao time de marketing, fase a fase, do escopo de uma página ao dia em que o time roda o segundo fluxo sem você, com o documento de cada fase.',
+        tension: 'A empresa assinou as ferramentas e cada pessoa usa a IA do seu jeito, mas o relatório, a campanha e o número que ninguém confia continuam iguais. Licença não é adoção. Este guia mostra como escolher o primeiro fluxo, construí-lo sobre o dado real, medi-lo sem inventar atribuição e deixá-lo com o time.',
+        forWhom: 'Para quem trabalha com marketing e já usa IA, e para quem precisa fazer o time inteiro usá-la de verdade.',
+        pages: [
+            'A última milha: licença não é adoção, e o mapa que mede quantos fluxos mudaram para sempre',
+            'Fase 1: entrar pela restrição real, com o roteiro das conversas, os cinco filtros e o escopo de uma página',
+            'Fase 2: o mapa da tarefa que volta, com a triagem de cada passo entre pessoa, regra fixa e agente',
+            'Fase 3: a fatia fina, um fluxo, uma pessoa, uma semana, e a régua para escolher a primeira',
+            'Fase 3: antes de construir, o antes, o "usado de verdade" e o "nunca faz", e a semana dia a dia',
+            'Fase 4: medir sem atribuição inventada, com vinte casos, a régua escrita antes e o que nunca se atribui',
+            'Fase 5: instalar com dados, aprovação e lei, e o teste que mostra se a regra é sistema ou só texto',
+            'Fase 6: transferir, até o time rodar o segundo fluxo sem você',
+        ],
+        seo: {
+            title: 'IA no time de marketing: o primeiro fluxo que pega, guia grátis',
+            description: 'Guia grátis em PDF para levar a IA ao time de marketing: o escopo de uma página, a fatia fina, a medida sem atribuição inventada e a transferência.',
+        },
+    },
 ]
 
 export const guidePath = guide => `/books/${guide.book}/guides/${guide.slug}`
