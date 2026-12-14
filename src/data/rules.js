@@ -17,8 +17,15 @@
 export const RULES = {
     path: '/rules',
     eyebrow: 'Regras para o CLAUDE.md',
-    title: 'Regras que nasceram de um erro, prontas para o CLAUDE.md do seu agente',
-    description: 'Cada regra está no CLAUDE.md da minha operação porque um erro aconteceu antes dela. Copie a que serve para o seu projeto.',
+    title: 'Exemplos de regras para colocar no CLAUDE.md',
+    description: 'Dez exemplos de regras para colocar no CLAUDE.md, cada uma nascida de um erro na minha operação. Copie as dez de uma vez ou abra uma para ver de onde veio.',
+    // What the file is and where it lives comes only from the official documentation (item 122, 14/12/2026).
+    about: {
+        text: 'O CLAUDE.md é um arquivo em Markdown com instruções que o Claude Code lê no começo de cada sessão. O do projeto fica em ./CLAUDE.md ou ./.claude/CLAUDE.md; o seu, para todos os projetos, em ~/.claude/CLAUDE.md.',
+        label: 'Documentação oficial do CLAUDE.md',
+        href: 'https://code.claude.com/docs/en/memory',
+    },
+    bundleLabel: 'As dez regras, para colar de uma vez',
     codeLabel: 'A regra, para colar',
     more: 'Mais regras',
     cta: {
@@ -30,6 +37,7 @@ export const RULES = {
     items: [
         {
             slug: 'sed-do-mac-nao-entende-b',
+            line: 'O `sed` do macOS não entende `\\b`: a troca não casa nada e sai com código 0. Para renomear, escreva um script e confira o resultado.',
             label: 'O sed do Mac e o \\b',
             title: 'A regra que impede o sed do Mac de trocar nada em silêncio',
             description: 'O sed do macOS não entende \\b: a troca não casa nada, não dá erro e sai com código 0. A regra pronta para o CLAUDE.md do seu agente.',
@@ -40,6 +48,7 @@ export const RULES = {
         },
         {
             slug: 'uma-arvore-de-dependencias',
+            line: 'Use só `bun` (`bun install`, `bun add`, `bun test`, `bunx`), nunca `npm install`: duas árvores de dependência divergem sem avisar.',
             label: 'Uma árvore de dependência só',
             title: 'A regra que impede duas árvores de dependência no mesmo projeto',
             description: 'bun e npm lado a lado criam duas árvores de dependência que divergem sem avisar. A regra pronta para o CLAUDE.md do seu agente.',
@@ -50,6 +59,7 @@ export const RULES = {
         },
         {
             slug: 'listar-colisoes-antes-de-renomear',
+            line: 'Antes de renomear em vários arquivos, liste as ocorrências do nome antigo e do novo. Se o novo já existe com outro sentido, pare e pergunte.',
             label: 'Listar colisões antes de renomear',
             title: 'A regra que faz o agente listar as colisões antes de renomear em massa',
             description: 'Antes de renomear em massa, o nome de destino pode já existir no arquivo com outro sentido. A regra pronta para o CLAUDE.md do seu agente.',
@@ -60,6 +70,7 @@ export const RULES = {
         },
         {
             slug: 'frase-mista-depois-de-renomear',
+            line: 'Identificadores, arquivos e comentários em inglês; texto que uma pessoa lê, em português. Depois de renomear por regex, procure frases mistas na tela.',
             label: 'Frase mista depois de renomear',
             title: 'A regra que pega o texto de tela que a troca por regex estragou',
             description: 'Renomear identificador por regex atinge também o texto que a pessoa lê. A regra pronta para o CLAUDE.md do seu agente.',
@@ -70,6 +81,7 @@ export const RULES = {
         },
         {
             slug: 'teste-verde-nao-prova-nada',
+            line: 'Teste verde não prova nada: para cada teste novo, quebre de propósito o que ele protege, mostre o teste falhando e desfaça.',
             label: 'Teste verde não prova nada',
             title: 'A regra que faz o agente provar que o teste dele pega o defeito',
             description: 'Um teste que passa com o defeito presente não protege nada. A regra pronta para o CLAUDE.md: quebrar de propósito e ver o teste falhar.',
@@ -80,6 +92,7 @@ export const RULES = {
         },
         {
             slug: 'mock-module-vaza-entre-arquivos',
+            line: 'O `mock.module` do bun é global e vaza para os outros arquivos de teste: não use para isolar um arquivo só.',
             label: 'O mock.module do bun vaza',
             title: 'A regra que evita o teste que só quebra no CI',
             description: 'O mock.module do bun é global e permanente: vaza entre arquivos e quebra só no CI, onde a ordem muda. A regra pronta para o CLAUDE.md.',
@@ -90,6 +103,7 @@ export const RULES = {
         },
         {
             slug: 'regra-que-nao-vira-teste-nao-existe',
+            line: 'Regra que não vira teste não existe: ao acrescentar uma regra, crie a checagem automática ou escreva ao lado que ela depende de alguém lembrar.',
             label: 'Regra que não vira teste não existe',
             title: 'A regra que transforma cada regra do CLAUDE.md em checagem',
             description: 'Regra escrita que nenhum código verifica falha em silêncio. A regra pronta para o CLAUDE.md: ou vira checagem automática, ou fica dito quem lembra.',
@@ -100,6 +114,7 @@ export const RULES = {
         },
         {
             slug: 'se-nao-esta-no-log-nao-aconteceu',
+            line: 'Toda execução escreve uma linha em `logs/actions.jsonl` antes de devolver a entrega. Se não está no log, não aconteceu.',
             label: 'Se não está no log, não aconteceu',
             title: 'A regra que faz o agente deixar rastro antes de entregar',
             description: 'Toda execução escreve uma linha no log antes de devolver a entrega. A regra pronta para o CLAUDE.md do seu agente.',
@@ -110,6 +125,7 @@ export const RULES = {
         },
         {
             slug: 'relatorio-de-subagente-nao-e-verdade',
+            line: 'O relatório de um subagente não é verdade automática: antes de repassar, confira no arquivo, no comando ou na tela.',
             label: 'Relatório de subagente não é verdade',
             title: 'A regra que faz o agente conferir o que o subagente disse',
             description: 'O relatório de um subagente diz o que ele acha que fez. A regra pronta para o CLAUDE.md: conferir no arquivo, no comando ou na tela.',
@@ -120,6 +136,7 @@ export const RULES = {
         },
         {
             slug: 'conferir-o-codigo-http-antes-de-entregar',
+            line: 'Antes de entregar material com link, confira o código HTTP de cada um: `000` e `404` reprovam a entrega inteira.',
             label: 'Conferir o código HTTP do link',
             title: 'A regra que impede o agente de entregar link morto',
             description: 'Comparar dois textos não detecta que o endereço saiu do ar. A regra pronta para o CLAUDE.md: conferir o código HTTP de todo link antes de entregar.',
@@ -130,5 +147,8 @@ export const RULES = {
         },
     ],
 }
+
+/** The ten rules in one block, one line each with the page that says where it came from. */
+RULES.bundle = ['## Regras', ...RULES.items.map(rule => `- ${rule.line} Por quê: https://ciromaciel.click${RULES.path}/${rule.slug}`)].join('\n')
 
 export const ruleBySlug = slug => RULES.items.find(rule => rule.slug === slug)

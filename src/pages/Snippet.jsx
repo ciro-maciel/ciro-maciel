@@ -152,6 +152,48 @@ export function SnippetIndex({ collection }) {
                 size="lg"
                 py={{ base: 48, md: 80 }}
             >
+                {collection.bundle && (
+                    <Stack
+                        gap="sm"
+                        mb={48}
+                    >
+                        {collection.about && (
+                            <Text
+                                c="gray.7"
+                                lh={1.7}
+                                maw={820}
+                            >
+                                {collection.about.text}{' '}
+                                <Anchor
+                                    href={collection.about.href}
+                                    c="gray.9"
+                                    fw={700}
+                                >
+                                    {collection.about.label}
+                                </Anchor>
+                            </Text>
+                        )}
+                        <Group
+                            justify="space-between"
+                            align="center"
+                            gap="sm"
+                        >
+                            <Eyebrow>{collection.bundleLabel}</Eyebrow>
+                            <CopyAction
+                                value={collection.bundle}
+                                label="Copiar"
+                            />
+                        </Group>
+                        <Code
+                            block
+                            fz={14}
+                            p="md"
+                            style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.6 }}
+                        >
+                            {collection.bundle}
+                        </Code>
+                    </Stack>
+                )}
                 <SimpleGrid
                     cols={{ base: 1, sm: 2 }}
                     spacing={0}

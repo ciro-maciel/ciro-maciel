@@ -615,7 +615,7 @@ Uma página por item, com o que ele resolve, o texto para copiar e de onde veio:
   - Quebra de caixa e a diferença no fechamento: https://ciromaciel.click/prompts/quebra-de-caixa-desconto-do-operador
   - Conferir a comissão e o DSR: https://ciromaciel.click/prompts/vendedor-comissionado-estorno-e-dsr
   - Script de telemarketing e as pausas: https://ciromaciel.click/prompts/script-de-atendimento-telemarketing
-- Regras para o CLAUDE.md: https://ciromaciel.click/rules — Cada regra está no CLAUDE.md da minha operação porque um erro aconteceu antes dela. Copie a que serve para o seu projeto.
+- Regras para o CLAUDE.md: https://ciromaciel.click/rules — Dez exemplos de regras para colocar no CLAUDE.md, cada uma nascida de um erro na minha operação. Copie as dez de uma vez ou abra uma para ver de onde veio.
   - O sed do Mac e o \b: https://ciromaciel.click/rules/sed-do-mac-nao-entende-b
   - Uma árvore de dependência só: https://ciromaciel.click/rules/uma-arvore-de-dependencias
   - Listar colisões antes de renomear: https://ciromaciel.click/rules/listar-colisoes-antes-de-renomear

@@ -224,6 +224,8 @@ function snippetIndexPage(collection) {
             `<p>${escape(collection.eyebrow)}</p>`,
             `<h1>${escape(collection.title)}</h1>`,
             `<p>${escape(collection.description)}</p>`,
+            collection.about ? `<p>${escape(collection.about.text)} ${link(collection.about.href, collection.about.label)}</p>` : '',
+            collection.bundle ? `<h2>${escape(collection.bundleLabel)}</h2><pre>${escape(collection.bundle)}</pre>` : '',
             list(collection.items.map(item => `${link(`${collection.path}/${item.slug}`, item.label)}: ${escape(item.lead)}`)),
         ].join(''),
     }
