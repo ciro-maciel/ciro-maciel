@@ -15,6 +15,10 @@
  *                                 and the `title` of each chapter
  *   public/books/<slug>.jpg       the KDP cover, 600 px wide
  *
+ * A BOOK OUTSIDE THE SERIES (since 22/12/2026) has no `series:` nor `cover:`
+ * in its book.yml: the words of its cover come from assets/cover-solo.json, and
+ * it enters books.json with no volume and no level.
+ *
  * THE ONLINE KIT IS NOT COPIED (since 01/10/2026). It is a page of this site,
  * /books/<slug>/kit, with its content in src/data/kit-<slug>.js; only its
  * path comes from here, the one the book prints (cover.kit.url).
@@ -32,7 +36,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BOOKS_DIR = resolve(process.env.BOOKS_DIR || join(ROOT, '..', 'learning'))
 
-const BOOKS = ['ia-no-dia-a-dia', 'ia-por-dentro', 'ia-no-escritorio', 'ia-no-primeiro-trabalho', 'ia-no-pequeno-negocio', 'ia-no-atendimento-e-nas-vendas', 'ia-na-sala-de-aula', 'ia-na-contabilidade', 'ia-na-advocacia', 'construir-com-ia', 'feito-para-agentes', 'one-person-business', 'do-primeiro-visitante-ao-cliente', 'forward-deployed-engineer', 'forward-deployed-marketer', 'vibe-coding']
+const BOOKS = ['ia-no-dia-a-dia', 'ia-por-dentro', 'ia-no-escritorio', 'ia-no-primeiro-trabalho', 'ia-no-pequeno-negocio', 'ia-no-atendimento-e-nas-vendas', 'ia-na-sala-de-aula', 'ia-na-contabilidade', 'ia-na-advocacia', 'construir-com-ia', 'feito-para-agentes', 'one-person-business', 'do-primeiro-visitante-ao-cliente', 'forward-deployed-engineer', 'forward-deployed-marketer', 'vibe-coding', 'claude-de-ponta-a-ponta']
 
 function fail(message) {
     console.error(`✗ sync-books: ${message}`)
@@ -57,7 +61,10 @@ for (const slug of BOOKS) {
     const dir = join(BOOKS_DIR, slug)
     const meta = YAML.parse(readFileSync(join(dir, 'book.yml'), 'utf-8'))
     const chapterIds = meta.parts ? meta.parts.flatMap(p => p.chapters) : meta.chapters
-    const kit = meta.cover?.kit ?? null
+    const solo = meta.series ? null : JSON.parse(readFileSync(join(dir, 'assets', 'cover-solo.json'), 'utf-8'))
+    const cover = meta.cover ?? solo
+    // The kit's address is the one the book prints; a solo cover prints none, so it is the site's own rule.
+    const kit = solo ? { label: 'Kit online', detail: solo.kit.detail, url: `ciromaciel.click/books/${slug}/kit` } : (cover.kit ?? null)
     const kitPath = kit ? new URL(`https://${kit.url}`).pathname.replace(/\/$/, '') : null
 
     out.push({
@@ -65,14 +72,14 @@ for (const slug of BOOKS) {
         title: meta.title,
         subtitle: meta.subtitle ?? '',
         author: meta.author,
-        volume: meta.series.number,
-        level: meta.series.level,
-        levelName: meta.series.level_name,
-        hook: meta.cover.hook,
+        volume: meta.series?.number ?? null,
+        level: meta.series?.level ?? null,
+        levelName: meta.series?.level_name ?? null,
+        hook: cover.hook,
         summary: flat(meta.summary),
-        thisVolume: flat(meta.series.neste_volume),
-        bullets: meta.cover.bullets ?? [],
-        audience: flat(meta.cover.audience),
+        thisVolume: flat(meta.series?.neste_volume ?? solo.blurb.join(' ')),
+        bullets: cover.bullets ?? [],
+        audience: flat(cover.audience),
         chapters: chapterIds.map(id => chapterTitle(dir, id)),
         cover: `/books/${slug}.jpg`,
         kit: kit ? { label: kit.label, detail: kit.detail, path: kitPath } : null,

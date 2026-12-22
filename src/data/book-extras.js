@@ -349,6 +349,40 @@ export const BOOK_EXTRAS = {
             },
         },
     },
+    'claude-de-ponta-a-ponta': {
+        menuLine: 'Usar o Claude no trabalho inteiro, do primeiro chat ao agente no ar',
+        forWhom: 'Para quem já conversa com o Claude e quer usar o resto dele',
+        // ASIN B0HV1ZLJ62, "À venda" on the KDP bookshelf, read on 22/12/2026.
+        amazon: 'https://www.amazon.com.br/dp/B0HV1ZLJ62',
+        // English edition, Claude End to End (ASIN B0HV9PQ3B8), "À venda" on 22/12/2026.
+        english: 'https://www.amazon.com/dp/B0HV9PQ3B8',
+        kitParts: [
+            'Os pedidos do livro, cada um com o que deu no teste',
+            'Os 65 pedidos do apêndice, por tema, com o gabarito',
+            'O CLAUDE.md, a Skill, a trava e o conferidor, prontos para copiar',
+            'Os modelos, os planos e os preços, com a data de cada leitura',
+        ],
+        // The book page from the searches in learning/claude-de-ponta-a-ponta/PROPOSAL.md.
+        seo: {
+            book: {
+                title: 'Como usar o Claude IA: livro e kit, do primeiro chat ao agente',
+                description: 'Livro em português sobre o Claude IA: pedir e conferir, Projetos, Cowork, conectores, Skills, Claude Code e a API, com cada pedido testado e a data do teste.',
+            },
+            kit: {
+                title: 'Pedidos para o Claude testados em português: o kit grátis',
+                description: 'Os pedidos do livro Claude de ponta a ponta, grátis para copiar, cada um com o resultado do teste, o gabarito, o CLAUDE.md, a Skill e os modelos com os preços.',
+            },
+        },
+    },
+}
+
+// Where a book sits: its volume in the series, or the words of a guide outside it.
+export const volumeLabel = book => (book.volume ? `Volume ${book.volume}` : 'Guia independente')
+
+// Where a reader writes the review of a book on the Amazon (components/ReviewAsk.jsx).
+export const reviewUrl = book => {
+    const asin = BOOK_EXTRAS[book.slug]?.amazon?.match(/\/dp\/(\w+)/)?.[1]
+    return asin ? `https://www.amazon.com.br/review/create-review?asin=${asin}` : null
 }
 
 // The date each e-book went on sale, as Amazon's Author Central shows it
@@ -371,6 +405,8 @@ export const PUBLISHED = {
     'forward-deployed-engineer': '2026-11-07',
     'forward-deployed-marketer': '2026-11-14',
     'vibe-coding': '2026-12-05',
+    // As the bookshelf shows it, sent on 06/12/2026.
+    'claude-de-ponta-a-ponta': '2026-12-06',
 }
 
 export const amazonSearch = book => `https://www.amazon.com.br/s?k=${encodeURIComponent(`${book.title} ${book.author}`)}&i=digital-text`

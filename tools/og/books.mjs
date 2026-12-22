@@ -2,7 +2,7 @@
 /**
  * The Open Graph card (1200x630) of each book, in public/og/books/<slug>.webp (31/10/2026).
  *
- *   node tools/og/books.mjs
+ *   node tools/og/books.mjs [slug …]     (every book without a slug)
  *
  * Until now a book page shared its cover, a portrait 375x600 that the networks crop or shrink.
  * The house card is 1200x630 (generate.mjs, template.html): the same card here, with the series
@@ -51,11 +51,12 @@ const COVER_CSS = `
 
 mkdirSync(OUT, { recursive: true })
 const work = mkdtempSync(join(tmpdir(), 'og-books-'))
-for (const book of BOOKS) {
+const only = process.argv.slice(2)
+for (const book of BOOKS.filter(item => !only.length || only.includes(item.slug))) {
     const tagline = [`<span><b>${escape(book.title)}</b></span>`, ...lines(book.subtitle).map(line => `<span>${escape(line)}</span>`)].join('')
     const html = TEMPLATE.replaceAll('{{FONT}}', FONT)
         .replaceAll('{{BOLT}}', BOLT)
-        .replaceAll('{{TITLE}}', 'O Novo Básico')
+        .replaceAll('{{TITLE}}', book.volume ? 'O Novo Básico' : 'Guia independente')
         .replaceAll('{{TAGLINE}}', tagline)
         .replaceAll('{{DOMAIN}}', 'ciromaciel.click/books')
         .replace('data:image/webp;base64,{{AVATAR}}', `data:image/jpeg;base64,${b64(join(REPO, 'public', book.cover))}`)

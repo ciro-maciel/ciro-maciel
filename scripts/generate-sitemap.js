@@ -20,19 +20,7 @@ import { writeFile, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 
-import ESC from '../src/data/kit-ia-no-escritorio.js'
-import EMP from '../src/data/kit-ia-no-primeiro-trabalho.js'
-import ATD from '../src/data/kit-ia-no-atendimento-e-nas-vendas.js'
-import SAL from '../src/data/kit-ia-na-sala-de-aula.js'
-import CTB from '../src/data/kit-ia-na-contabilidade.js'
-import ADV from '../src/data/kit-ia-na-advocacia.js'
-import NEG from '../src/data/kit-ia-no-pequeno-negocio.js'
-import CCI from '../src/data/kit-construir-com-ia.js'
-import FPA from '../src/data/kit-feito-para-agentes.js'
-import OPB from '../src/data/kit-one-person-business.js'
-import DPV from '../src/data/kit-do-primeiro-visitante-ao-cliente.js'
-import DIA from '../src/data/kit-ia-no-dia-a-dia.js'
-import IPD from '../src/data/kit-ia-por-dentro.js'
+import { KITS } from '../src/data/kits.js'
 import { BOOK_EXTRAS } from '../src/data/book-extras.js'
 import { standInBook } from '../src/data/kit-book.js'
 import { GUIDES, guidePath } from '../src/data/guides.js'
@@ -43,8 +31,6 @@ import { ALTERNATIVES } from '../src/data/alternatives.js'
 import { AWESOME } from '../src/data/awesome.js'
 import { MCP } from '../src/data/mcp.js'
 
-// The task kits, by book (pages/BookKit.jsx keeps the same map).
-const KITS = { 'ia-no-dia-a-dia': DIA, 'ia-por-dentro': IPD, 'ia-no-escritorio': ESC, 'ia-no-primeiro-trabalho': EMP, 'ia-no-pequeno-negocio': NEG, 'ia-no-atendimento-e-nas-vendas': ATD, 'ia-na-sala-de-aula': SAL, 'ia-na-contabilidade': CTB, 'ia-na-advocacia': ADV, 'construir-com-ia': CCI, 'feito-para-agentes': FPA, 'one-person-business': OPB, 'do-primeiro-visitante-ao-cliente': DPV }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')

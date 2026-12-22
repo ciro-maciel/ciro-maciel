@@ -22,23 +22,11 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import BOOKS_JSON from '../src/data/books.json'
-import { BOOK_EXTRAS, SERIES, amazonSearch } from '../src/data/book-extras.js'
+import { BOOK_EXTRAS, SERIES, amazonSearch, volumeLabel } from '../src/data/book-extras.js'
 import { GUIDES, guidePath } from '../src/data/guides.js'
 import { CHAPTER_SUMMARIES } from '../src/data/chapter-summaries.js'
 import { AUTHOR, SITE_URL, guideSeo, guideLd, bookLd, bookSeo, booksSeo, breadcrumbLd, clip, kitLd, kitSeo, kitTaskSeo, sharedTaskNames, seriesLd, snippetIndexSeo, snippetLd, snippetSeo, alternativeSeo, alternativesIndexSeo, awesomeSeo, awesomeListSeo, appLd, faqLd, mcpIndexSeo, mcpSeo, mcpLd } from '../src/data/seo.js'
-import ESC from '../src/data/kit-ia-no-escritorio.js'
-import EMP from '../src/data/kit-ia-no-primeiro-trabalho.js'
-import ATD from '../src/data/kit-ia-no-atendimento-e-nas-vendas.js'
-import SAL from '../src/data/kit-ia-na-sala-de-aula.js'
-import CTB from '../src/data/kit-ia-na-contabilidade.js'
-import ADV from '../src/data/kit-ia-na-advocacia.js'
-import NEG from '../src/data/kit-ia-no-pequeno-negocio.js'
-import CCI from '../src/data/kit-construir-com-ia.js'
-import FPA from '../src/data/kit-feito-para-agentes.js'
-import OPB from '../src/data/kit-one-person-business.js'
-import DPV from '../src/data/kit-do-primeiro-visitante-ao-cliente.js'
-import DIA from '../src/data/kit-ia-no-dia-a-dia.js'
-import IPD from '../src/data/kit-ia-por-dentro.js'
+import { KITS, PROFESSION_KITS } from '../src/data/kits.js'
 import { bookHome, standInBook } from '../src/data/kit-book.js'
 import { PROMPTS } from '../src/data/prompts.js'
 import { RULES } from '../src/data/rules.js'
@@ -55,11 +43,9 @@ import { ASSISTANT_NAVIGATION } from '../src/data/assistant-navigation.js'
 import { LANDINGS } from '../src/data/vscode-landings.js'
 import { HERO, LINES, MCP_HOME, SHIFT, TOOLS } from '../src/data/site.js'
 
-// The task kits, by book (pages/BookKit.jsx keeps the same map).
 // A kit the book.yml does not print (volumes 1 and 2) comes from BOOK_EXTRAS,
 // as in data/catalog.js, so its pages are written like the others.
 const BOOKS = BOOKS_JSON.map(book => ({ ...book, kit: book.kit ?? BOOK_EXTRAS[book.slug]?.kit ?? null }))
-const KITS = { 'ia-no-dia-a-dia': DIA, 'ia-por-dentro': IPD, 'ia-no-escritorio': ESC, 'ia-no-primeiro-trabalho': EMP, 'ia-no-pequeno-negocio': NEG, 'ia-no-atendimento-e-nas-vendas': ATD, 'ia-na-sala-de-aula': SAL, 'ia-na-contabilidade': CTB, 'ia-na-advocacia': ADV, 'construir-com-ia': CCI, 'feito-para-agentes': FPA, 'one-person-business': OPB, 'do-primeiro-visitante-ao-cliente': DPV }
 const SHARED_TASK_NAMES = sharedTaskNames(KITS)
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -140,6 +126,7 @@ function booksPage() {
                 const books = BOOKS.filter(book => book.level === level)
                 return `<section><h2>Nível ${level}</h2><p>${escape(text)}</p>${books.length ? list(books.map(book => `${link(`/books/${book.slug}`, book.title)}: ${escape(book.subtitle)}`)) : ''}</section>`
             }),
+            `<section><h2>Guias independentes</h2>${list(BOOKS.filter(book => !book.level).map(book => `${link(`/books/${book.slug}`, book.title)}: ${escape(book.subtitle)}`))}</section>`,
             `<p>${escape(SERIES.aiNote)}</p>`,
         ].join(''),
     }
@@ -151,7 +138,7 @@ function bookPage(book) {
         seo: bookSeo(book),
         ld: [bookLd(book), breadcrumbLd([HOME_CRUMB, BOOKS_CRUMB, { name: book.title, path: `/books/${book.slug}` }])],
         body: [
-            `<p>${escape(SERIES.name)} · Volume ${book.volume} · Nível ${book.level}, ${escape(book.levelName)}</p>`,
+            `<p>${book.volume ? `${escape(SERIES.name)} · Volume ${book.volume} · Nível ${book.level}, ${escape(book.levelName)}` : volumeLabel(book)}</p>`,
             `<h1>${escape(book.title)}</h1>`,
             `<p><em>${escape(book.subtitle)}</em></p>`,
             `<p><strong>${escape(book.hook)}</strong></p>`,
@@ -162,7 +149,7 @@ function bookPage(book) {
             `<h2>O que você leva</h2>${list(book.bullets.map(escape))}`,
             `<h2>O que tem dentro</h2><p>${escape(book.thisVolume)}</p><ol>${book.chapters.map((chapter, index) => `<li>${escape(chapter)}${CHAPTER_SUMMARIES[book.slug] ? `<p>${escape(CHAPTER_SUMMARIES[book.slug][index])}</p>` : ''}</li>`).join('')}</ol>`,
             `<h2>Como foi feito</h2>${list(SERIES.promises.map(escape))}<p>${escape(SERIES.aiNote)}</p>`,
-            `<h2>Na série ${escape(SERIES.name)}</h2>${list(others.map(other => `${link(`/books/${other.slug}`, other.title)}: ${escape(other.subtitle)}`))}`,
+            `<h2>${book.volume ? 'Na' : 'A'} série ${escape(SERIES.name)}</h2>${list(others.map(other => `${link(`/books/${other.slug}`, other.title)}: ${escape(other.subtitle)}`))}`,
         ].join(''),
     }
 }
@@ -172,18 +159,40 @@ function bookPage(book) {
 const kitCrumbs = book => [HOME_CRUMB, BOOKS_CRUMB, ...(book.isOnSale === false ? [] : [{ name: book.title, path: `/books/${book.slug}` }])]
 
 function kitPage(book) {
-    const { TASKS, TEMPLATES, TRAIL, thing = 'sistema' } = KITS[book.slug] ?? ESC
+    if (PROFESSION_KITS[book.slug]) return professionKitPage(book)
+    // No fallback: until 22/12/2026 a kit missing from the map was written with another book's prompts.
+    if (!KITS[book.slug]) throw new Error(`prerender: ${book.slug} has a kit and is not in src/data/kits.js`)
+    const { TASKS, TEMPLATES, TRAIL, thing = 'sistema' } = KITS[book.slug]
     const home = bookHome(book)
     return {
         seo: kitSeo(book),
         ld: [kitLd(book), breadcrumbLd([...kitCrumbs(book), { name: 'Kit online', path: `/books/${book.slug}/kit` }])],
         body: [
-            `<p>${link(home, `${book.kit.label} · ${book.title} · Volume ${book.volume}`)}</p>`,
+            `<p>${link(home, `${book.kit.label} · ${book.title} · ${volumeLabel(book)}`)}</p>`,
             `<h1>O kit do ${escape(book.title)}</h1>`,
             TRAIL
                 ? `<p>O seu ${thing} preenchido uma vez, e os prompts do livro saem prontos para ele; a trilha dos passos, com o que conferir em cada um.</p><h2>A trilha</h2>${list(TRAIL.map((step, index) => `${escape(step.title)}: ${escape(step.step)}${list(TASKS.filter(task => task.group === index + 1).map(task => link(`/books/${book.slug}/kit/${task.id}`, task.name)))}`))}`
                 : `<p>Os pedidos do livro para preencher e copiar, os checklists de conferência, os modelos de planilha e de texto, e o que muda mais rápido do que um livro.</p><h2>Os pedidos, um por tarefa</h2>${list(TASKS.map(task => `${link(`/books/${book.slug}/kit/${task.id}`, task.name)} (${escape(task.chap)}): ${escape(clip(task.result, 200))}`))}`,
             TEMPLATES.length ? `<h2>Modelos para colar</h2>${list(TEMPLATES.map(template => `${escape(template.title)} (${escape(template.chap)})`))}` : '',
+            `<p>Este kit acompanha o livro ${link(home, book.title)}, de ${escape(AUTHOR)}.</p>`,
+        ].join(''),
+    }
+}
+
+// The kit of a profession book (pages/ProfessionKit.jsx): the documents of its chapters and the resources.
+function professionKitPage(book) {
+    const kit = PROFESSION_KITS[book.slug]
+    const home = bookHome(book)
+    const documents = kit.parts.flatMap(part => part.chapters).filter(chapter => chapter.document)
+    return {
+        seo: kitSeo(book),
+        ld: [kitLd(book), breadcrumbLd([...kitCrumbs(book), { name: 'Kit online', path: `/books/${book.slug}/kit` }])],
+        body: [
+            `<p>${link(home, `${book.kit.label} · ${book.title} · ${volumeLabel(book)}`)}</p>`,
+            `<h1>O kit do ${escape(book.title)}</h1>`,
+            '<p>Os documentos do livro, um por capítulo, para preencher no navegador e levar ao cliente ou ao time.</p>',
+            `<h2>Os documentos</h2>${list(documents.map(chapter => `${escape(chapter.document.name)} (Capítulo ${chapter.number}): ${escape(chapter.purpose)}`))}`,
+            `<h2>Os recursos, conferidos em ${escape(kit.checkedOn)}</h2>${list(kit.resources.map(resource => escape(resource.title)))}`,
             `<p>Este kit acompanha o livro ${link(home, book.title)}, de ${escape(AUTHOR)}.</p>`,
         ].join(''),
     }
@@ -542,7 +551,7 @@ function guidePage(guide) {
         seo: guideSeo(guide),
         ld: [guideLd(guide), breadcrumbLd([HOME_CRUMB, BOOKS_CRUMB, { name: book.title, path: `/books/${book.slug}` }, { name: guide.title, path: guidePath(guide) }])],
         body: [
-            `<p>${link(`/books/${book.slug}`, `Do livro ${book.title} · Volume ${book.volume}`)}</p>`,
+            `<p>${link(`/books/${book.slug}`, `Do livro ${book.title} · ${volumeLabel(book)}`)}</p>`,
             `<h1>${escape(guide.title)}</h1>`,
             `<p><strong>${escape(guide.promise)}</strong></p>`,
             `<p>${escape(guide.tension)}</p>`,

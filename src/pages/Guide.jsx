@@ -6,7 +6,7 @@ import { IconArrowLeft, IconArrowRight, IconChecklist, IconDownload } from '@tab
 import { useSeoMeta } from '../hooks/use-seo-meta'
 import { guideSeo } from '../data/seo'
 import { guideBySlugs } from '../data/guides'
-import { bookBySlug } from '../data/catalog'
+import { bookBySlug, volumeLabel } from '../data/catalog'
 import { useFormsEmbed } from '../components/ContactForm'
 import { NotFound } from './NotFound'
 
@@ -90,7 +90,7 @@ export function Guide() {
                                         wrap="nowrap"
                                     >
                                         <IconArrowLeft size={16} />
-                                        Do livro {book.title} · Volume {book.volume}
+                                        Do livro {book.title} · {volumeLabel(book)}
                                     </Group>
                                 </Anchor>
                                 <Group gap={8}>
@@ -260,7 +260,7 @@ export function Guide() {
             </Box>
 
             <CTABanner
-                subtitle={`Volume ${book.volume} da série O Novo Básico`}
+                subtitle={book.volume ? `Volume ${book.volume} da série O Novo Básico` : volumeLabel(book)}
                 title={`O guia foi feito a partir do livro ${book.title}`}
                 description={book.hook}
                 featuresList={book.kit ? ['O livro inteiro, com as fontes de cada fato', `${book.kit.label}: ${book.kit.detail}`] : undefined}

@@ -616,5 +616,51 @@
             "detail": "Os pedidos do livro, as conferências e as ferramentas com a data",
             "path": "/books/vibe-coding/kit"
         }
+    },
+    {
+        "slug": "claude-de-ponta-a-ponta",
+        "title": "Claude de ponta a ponta",
+        "subtitle": "Como usar o Claude IA do primeiro chat ao agente no ar: Projetos, Cowork, Skills, MCP, Claude Code e API, testados em português",
+        "author": "Ciro Cesar Maciel",
+        "volume": null,
+        "level": null,
+        "levelName": null,
+        "hook": "Você usa o Claude. Usa um décimo dele?",
+        "summary": "Como usar o Claude no trabalho inteiro, camada por camada: escolher o modelo e o plano, pedir e conferir, Projetos e memória, Cowork, conectores e Skills, Claude Code, a API e o primeiro agente, com cada pedido testado em português e a data de cada teste.",
+        "thisVolume": "O mesmo Claude conversa, lê os seus arquivos, faz a tarefa sozinho no computador, liga-se às suas ferramentas e constrói o sistema. Este livro leva você camada por camada, com cada pedido testado e a data de cada teste.",
+        "bullets": [
+            "Qual modelo e qual plano, para quê",
+            "Projetos, Cowork, Skills e MCP no trabalho real",
+            "Claude Code e a API, até o agente no ar"
+        ],
+        "audience": "Para quem já conversa com o Claude e quer usá-lo no trabalho inteiro, sem ser programador para começar.",
+        "chapters": [
+            "Qual Claude e qual plano, para quê?",
+            "O que eu escrevo para o Claude fazer o que preciso?",
+            "Como eu sei se a resposta está certa?",
+            "Projetos e memória: o que ele guarda de uma conversa para outra",
+            "Arquivos, planilhas e artefatos: o trabalho que sai pronto",
+            "O Cowork: entregar uma tarefa inteira",
+            "Conectores: o Claude dentro das ferramentas que você já usa",
+            "Skills: ensinar uma vez o jeito de fazer",
+            "O Claude onde o trabalho já está: o navegador, as planilhas e o computador",
+            "Tarefas agendadas: o trabalho que roda sem você pedir",
+            "Claude Code: instalar e pôr a primeira coisa no ar",
+            "As regras que o agente obedece",
+            "O que ele pode fazer sozinho: permissões e hooks",
+            "Dividir o trabalho: subagentes e plugins",
+            "A API: a primeira chamada e quanto custa",
+            "O primeiro agente: ferramentas e o Agent SDK",
+            "Como provar que o agente funciona: gabarito, conferidor e sabotagem",
+            "O que nunca colar: sigilo, LGPD e dados de cliente",
+            "Quando o Claude não é a ferramenta",
+            "Por ofício: um pedido testado para dez profissões"
+        ],
+        "cover": "/books/claude-de-ponta-a-ponta.jpg",
+        "kit": {
+            "label": "Kit online",
+            "detail": "Cada um com a data e o modelo do teste",
+            "path": "/books/claude-de-ponta-a-ponta/kit"
+        }
     }
 ]

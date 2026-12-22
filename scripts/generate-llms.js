@@ -22,22 +22,7 @@ import { BOOK_EXTRAS, SERIES } from '../src/data/book-extras.js'
 import { guidePath, guidesOfBook } from '../src/data/guides.js'
 import { CHAPTER_SUMMARIES } from '../src/data/chapter-summaries.js'
 import { EXTENSIONS } from '../src/data/extensions.js'
-import DIA from '../src/data/kit-ia-no-dia-a-dia.js'
-import IPD from '../src/data/kit-ia-por-dentro.js'
-import ESC from '../src/data/kit-ia-no-escritorio.js'
-import EMP from '../src/data/kit-ia-no-primeiro-trabalho.js'
-import NEG from '../src/data/kit-ia-no-pequeno-negocio.js'
-import ATD from '../src/data/kit-ia-no-atendimento-e-nas-vendas.js'
-import SAL from '../src/data/kit-ia-na-sala-de-aula.js'
-import CTB from '../src/data/kit-ia-na-contabilidade.js'
-import ADV from '../src/data/kit-ia-na-advocacia.js'
-import CCI from '../src/data/kit-construir-com-ia.js'
-import FPA from '../src/data/kit-feito-para-agentes.js'
-import OPB from '../src/data/kit-one-person-business.js'
-import DPV from '../src/data/kit-do-primeiro-visitante-ao-cliente.js'
-import VIB from '../src/data/kit-vibe-coding.js'
-import FDE from '../src/data/kit-forward-deployed-engineer.json'
-import FDM from '../src/data/kit-forward-deployed-marketer.json'
+import { KITS, PROFESSION_KITS } from '../src/data/kits.js'
 import { LINES, SITE } from '../src/data/site.js'
 import { PROMPTS } from '../src/data/prompts.js'
 import { RULES } from '../src/data/rules.js'
@@ -54,11 +39,11 @@ const URL = 'https://ciromaciel.click'
 // agents; the site pages themselves show no price.
 // 03/12/2026: preço no llms.txt, só para agentes — decisão do Ciro.
 const PRICE_BY_LEVEL = { 1: 'R$ 14,90', 2: 'R$ 24,90', 3: 'R$ 29,90', 4: 'R$ 31,99' }
+// A guide outside the series (learning/claude-de-ponta-a-ponta/KDP.md).
+const SOLO_PRICE = 'R$ 29,90'
 
 // Every kit, by book: the same data modules the kit pages read (pages/BookKit.jsx,
 // pages/ProfessionKit.jsx), so the counts change when a kit changes.
-const KITS = { 'ia-no-dia-a-dia': DIA, 'ia-por-dentro': IPD, 'ia-no-escritorio': ESC, 'ia-no-primeiro-trabalho': EMP, 'ia-no-pequeno-negocio': NEG, 'ia-no-atendimento-e-nas-vendas': ATD, 'ia-na-sala-de-aula': SAL, 'ia-na-contabilidade': CTB, 'ia-na-advocacia': ADV, 'construir-com-ia': CCI, 'feito-para-agentes': FPA, 'one-person-business': OPB, 'do-primeiro-visitante-ao-cliente': DPV, 'vibe-coding': VIB }
-const PROFESSION_KITS = { 'forward-deployed-engineer': FDE, 'forward-deployed-marketer': FDM }
 
 // What a kit holds beyond its data, written by hand where the data has no line
 // for it (the escritório section of this file until 04/12/2026, kept word for word).
@@ -112,10 +97,10 @@ function book(b) {
         `### ${b.title}: ${b.subtitle}`,
         '',
         `- Página: ${URL}/books/${b.slug}`,
-        `- Volume ${b.volume} de *${SERIES.name}*, nível ${b.level} (${b.levelName}). E-book, em português.`,
+        b.volume ? `- Volume ${b.volume} de *${SERIES.name}*, nível ${b.level} (${b.levelName}). E-book, em português.` : '- Guia independente, fora da série. E-book, em português.',
         // No store line until the book is live: nothing here says "em breve".
         amazon ? `- Na Amazon: ${amazon}` : null,
-        amazon ? `- Preço do e-book na Amazon: ${PRICE_BY_LEVEL[b.level]}` : null,
+        amazon ? `- Preço do e-book na Amazon: ${b.level ? PRICE_BY_LEVEL[b.level] : SOLO_PRICE}` : null,
         BOOK_EXTRAS[b.slug]?.english ? `- Edição em inglês: ${BOOK_EXTRAS[b.slug].english}` : null,
         // Volumes 1 and 2 have a kit the book.yml does not print (BOOK_EXTRAS), as in data/catalog.js.
         (b.kit ?? BOOK_EXTRAS[b.slug]?.kit) ? `- Kit online, aberto, sem cadastro: ${URL}${(b.kit ?? BOOK_EXTRAS[b.slug].kit).path}` : null,

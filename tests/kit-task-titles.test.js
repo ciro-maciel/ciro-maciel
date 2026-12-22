@@ -9,22 +9,8 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { kitTaskSeo, sharedTaskNames } from '../src/data/seo.js'
-import ESC from '../src/data/kit-ia-no-escritorio.js'
-import EMP from '../src/data/kit-ia-no-primeiro-trabalho.js'
-import ATD from '../src/data/kit-ia-no-atendimento-e-nas-vendas.js'
-import SAL from '../src/data/kit-ia-na-sala-de-aula.js'
-import CTB from '../src/data/kit-ia-na-contabilidade.js'
-import ADV from '../src/data/kit-ia-na-advocacia.js'
-import NEG from '../src/data/kit-ia-no-pequeno-negocio.js'
-import CCI from '../src/data/kit-construir-com-ia.js'
-import FPA from '../src/data/kit-feito-para-agentes.js'
-import OPB from '../src/data/kit-one-person-business.js'
-import DPV from '../src/data/kit-do-primeiro-visitante-ao-cliente.js'
-import DIA from '../src/data/kit-ia-no-dia-a-dia.js'
-import IPD from '../src/data/kit-ia-por-dentro.js'
+import { KITS } from '../src/data/kits.js'
 
-// The same map as scripts/prerender.js and pages/BookKit.jsx.
-const KITS = { 'ia-no-dia-a-dia': DIA, 'ia-por-dentro': IPD, 'ia-no-escritorio': ESC, 'ia-no-primeiro-trabalho': EMP, 'ia-no-pequeno-negocio': NEG, 'ia-no-atendimento-e-nas-vendas': ATD, 'ia-na-sala-de-aula': SAL, 'ia-na-contabilidade': CTB, 'ia-na-advocacia': ADV, 'construir-com-ia': CCI, 'feito-para-agentes': FPA, 'one-person-business': OPB, 'do-primeiro-visitante-ao-cliente': DPV }
 const SHARED = sharedTaskNames(KITS)
 const pages = Object.entries(KITS).flatMap(([slug, kit]) => kit.TASKS.map(task => ({ path: `${slug}/${task.id}`, task, title: kitTaskSeo({ slug, title: slug }, task, SHARED).title })))
 

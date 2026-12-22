@@ -41,8 +41,8 @@ import {
 import { useSeoMeta } from '../hooks/use-seo-meta'
 import { NotFound } from './NotFound'
 import { bookBySlug } from '../data/catalog'
-import FDE from '../data/kit-forward-deployed-engineer.json'
-import FDM from '../data/kit-forward-deployed-marketer.json'
+import { PROFESSION_KITS } from '../data/kits'
+import { ReviewAsk } from '../components/ReviewAsk'
 
 /**
  * /books/<slug>/kit for a profession book (level 4 of the series).
@@ -64,7 +64,7 @@ import FDM from '../data/kit-forward-deployed-marketer.json'
  * development, for review.
  */
 
-export const PROFESSION_KITS = { 'forward-deployed-engineer': FDE, 'forward-deployed-marketer': FDM }
+export { PROFESSION_KITS }
 
 // What a kit says that is its book's own comes in its `page` (learning/<book>/kit/recursos.yaml,
 // through tools/kit-profissao.ts); without one, the page says volume 14's, the first profession kit.
@@ -936,13 +936,15 @@ export function ProfessionKit() {
 
             <Resources kit={kit} />
 
+            {book && <ReviewAsk book={book} />}
+
             <CTABanner
                 subtitle={`Volume ${kit.book.volume} da série O Novo Básico`}
                 title={`Este kit acompanha o livro ${kit.book.title}`}
                 description={`${kit.book.subtitle}. Os documentos saem do livro, palavra por palavra. Feito com o auxílio de inteligência artificial; revisado e aprovado por humanos.`}
                 cta={{ label: book ? 'Ver o livro' : 'Ver a série', href: book ? bookPath : '/books', icon: <IconArrowLeft size={20} />, size: 'lg' }}
                 secondaryCta={book?.store ? { label: 'Ver na Amazon', href: book.kitStore ?? book.store, target: '_blank', icon: <IconExternalLink size={20} />, size: 'lg' } : undefined}
-                background="white"
+                background="gray"
             />
         </>
     )

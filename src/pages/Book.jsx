@@ -7,7 +7,7 @@ import { bookSeo } from '../data/seo'
 import { BookCard } from '../components/BookCard'
 import { GuideBand } from '../components/GuideBand'
 import { NotFound } from './NotFound'
-import { BOOKS, SERIES, bookBySlug } from '../data/catalog'
+import { BOOKS, SERIES, bookBySlug, volumeLabel } from '../data/catalog'
 import { AWESOME, listOfBook } from '../data/awesome'
 import { CHAPTER_SUMMARIES } from '../data/chapter-summaries'
 import '../books.css'
@@ -87,20 +87,22 @@ export function Book() {
                                 style={{ minWidth: 0 }}
                             >
                                 <Group gap={8}>
-                                    <Badge
-                                        radius={0}
-                                        variant="filled"
-                                        color={book.levelColor}
-                                    >
-                                        Nível {book.level} · {book.levelName}
-                                    </Badge>
+                                    {book.level && (
+                                        <Badge
+                                            radius={0}
+                                            variant="filled"
+                                            color={book.levelColor}
+                                        >
+                                            Nível {book.level} · {book.levelName}
+                                        </Badge>
+                                    )}
                                     <Badge
                                         radius={0}
                                         variant="filled"
                                         color="gray.2"
                                         c="gray.7"
                                     >
-                                        Volume {book.volume}
+                                        {volumeLabel(book)}
                                     </Badge>
                                     {book.kit && (
                                         <Badge
@@ -180,6 +182,29 @@ export function Book() {
                                         </Button>
                                     )}
                                 </Group>
+                                {book.englishStore && (
+                                    <Anchor
+                                        href={book.englishStore}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        c="gray.7"
+                                        fz="sm"
+                                        fw={700}
+                                        underline="never"
+                                        lang="en"
+                                    >
+                                        <Group
+                                            gap={6}
+                                            component="span"
+                                        >
+                                            <IconExternalLink
+                                                size={16}
+                                                stroke={1.5}
+                                            />
+                                            Read it in English, on Amazon.com
+                                        </Group>
+                                    </Anchor>
+                                )}
                                 {listOfBook(book.slug) && (
                                     <Anchor
                                         component={Link}
@@ -334,12 +359,12 @@ export function Book() {
                 <Container size="lg">
                     <Stack gap={40}>
                         <Stack gap="sm">
-                            <Eyebrow>Na série {SERIES.name}</Eyebrow>
+                            <Eyebrow>{book.volume ? `Na série ${SERIES.name}` : `A série ${SERIES.name}`}</Eyebrow>
                             <Title
                                 order={2}
                                 fz={{ base: 26, md: 34 }}
                             >
-                                Os outros volumes
+                                {book.volume ? 'Os outros volumes' : 'Um livro para cada passo seguinte'}
                             </Title>
                         </Stack>
                         <SimpleGrid

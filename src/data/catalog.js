@@ -42,12 +42,12 @@ import { IconPlugConnected,
 } from '@tabler/icons-react'
 import { Link } from 'react-router-dom'
 import BOOKS_DATA from './books.json'
-import { BOOK_EXTRAS, SERIES, amazonSearch } from './book-extras'
+import { BOOK_EXTRAS, SERIES, amazonSearch, volumeLabel } from './book-extras'
 import { EXTENSIONS, STORES } from './extensions'
 
 export { EXTENSIONS, STORES }
 
-export { SERIES }
+export { SERIES, volumeLabel }
 import { SITE } from './site'
 
 // ─── Books ────────────────────────────────────────────────────────────────
@@ -67,6 +67,8 @@ export const LEVELS = {
  * manager/gtm/docs/2026-11-19-ESTRATEGIA-DE-VENDAS-DOS-LIVROS.md §2). One Marketing Links link per door per
  * book, so every click to the Amazon becomes a number even though the Amazon never says who bought:
  *   go.mymarketing.click/amz-kit-<short>   the kit's Amazon buttons (campaign kit-amazon)
+ *   go.mymarketing.click/amz-livro-<short> the book page's Amazon button (campaign livro-amazon, 22/12/2026)
+ *   go.mymarketing.click/amz-en-<short>    the English edition on Amazon.com (campaign livro-amazon)
  *   go.mymarketing.click/seo-kit-<short>   a page of this site pointing to the kit (campaign seo-kits)
  *   go.mymarketing.click/par-<short>       the kit, in what a partner of the trade shares (campaign parceiros)
  *   go.mymarketing.click/amz-guia-<short>  the last page of a free guide (PDF) to the Amazon (campaign guia-amazon)
@@ -90,16 +92,18 @@ export const LINK_NAMES = {
     'forward-deployed-engineer': 'fde',
     'forward-deployed-marketer': 'fdm',
     'vibe-coding': 'vibe-coding',
+    'claude-de-ponta-a-ponta': 'claude',
 }
 
 export const shortLink = (door, slug) => (LINK_NAMES[slug] ? `https://go.mymarketing.click/${door}-${LINK_NAMES[slug]}` : null)
 
 export const BOOKS = BOOKS_DATA.map(book => {
     const extras = BOOK_EXTRAS[book.slug] ?? {}
-    const store = extras.amazon ?? amazonSearch(book)
+    const store = (extras.amazon && shortLink('amz-livro', book.slug)) ?? extras.amazon ?? amazonSearch(book)
+    const englishStore = extras.english ? (shortLink('amz-en', book.slug) ?? extras.english) : null
     // The kit's Amazon buttons go through the book's amz-kit link; a book not yet on the store keeps the search.
     const kitStore = extras.amazon && shortLink('amz-kit', book.slug) ? shortLink('amz-kit', book.slug) : store
-    return { ...book, ...extras, store, kitStore, levelColor: LEVELS[book.level].color }
+    return { ...book, ...extras, store, kitStore, englishStore, levelColor: LEVELS[book.level]?.color ?? 'gray.9' }
 })
 
 export const bookBySlug = slug => BOOKS.find(book => book.slug === slug)
@@ -113,7 +117,7 @@ const bookItem = (book, line) => ({
     description: line,
     icon: IconBook,
     to: `/books/${book.slug}`,
-    where: `Volume ${book.volume}${book.kit ? ' · com kit online' : ''}`,
+    where: `${volumeLabel(book)}${book.kit ? ' · com kit online' : ''}`,
 })
 
 const KIT_BOOKS = BOOKS.filter(book => book.kit)

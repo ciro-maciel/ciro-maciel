@@ -116,7 +116,7 @@ export function seriesLd() {
         url: absolute('/books'),
         inLanguage: 'pt-BR',
         author: PERSON,
-        hasPart: BOOKS.map(book => ({ '@id': `${absolute(`/books/${book.slug}`)}#book`, '@type': 'Book', name: book.title, url: absolute(`/books/${book.slug}`) })),
+        hasPart: BOOKS.filter(book => book.volume).map(book => ({ '@id': `${absolute(`/books/${book.slug}`)}#book`, '@type': 'Book', name: book.title, url: absolute(`/books/${book.slug}`) })),
     }
 }
 
@@ -137,8 +137,7 @@ export function bookLd(book) {
         inLanguage: 'pt-BR',
         bookFormat: 'https://schema.org/EBook',
         genre: 'Inteligência artificial',
-        position: book.volume,
-        isPartOf: { '@type': 'BookSeries', '@id': `${SITE_URL}/books#series`, name: SERIES.name, url: absolute('/books') },
+        ...(book.volume ? { position: book.volume, isPartOf: { '@type': 'BookSeries', '@id': `${SITE_URL}/books#series`, name: SERIES.name, url: absolute('/books') } } : {}),
         audience: { '@type': 'Audience', audienceType: book.audience },
         ...(PUBLISHED[book.slug] ? { datePublished: PUBLISHED[book.slug] } : {}),
         ...(amazon ? { sameAs: [amazon] } : {}),

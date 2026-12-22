@@ -21,7 +21,7 @@
  * no price (they change and live on each product's page), and the alternatives
  * by name only.
  */
-import { TASKS, TRAIL } from './kit-vibe-coding.gerado'
+import { TASKS, TRAIL } from './kit-vibe-coding.gerado.js'
 
 export { TASKS, TRAIL }
 

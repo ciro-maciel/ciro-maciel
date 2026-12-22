@@ -50,24 +50,13 @@ import {
 import { useSeoMeta } from '../hooks/use-seo-meta'
 import { kitSeo } from '../data/seo'
 import { NotFound } from './NotFound'
-import { bookBySlug } from '../data/catalog'
+import { bookBySlug, volumeLabel } from '../data/catalog'
 import { makeStore } from '../lib/kit-store'
 import { bookHome, standInBook } from '../data/kit-book'
 import { GuideBand } from '../components/GuideBand'
 import ESC from '../data/kit-ia-no-escritorio'
-import EMP from '../data/kit-ia-no-primeiro-trabalho'
-import NEG from '../data/kit-ia-no-pequeno-negocio'
-import ATD from '../data/kit-ia-no-atendimento-e-nas-vendas'
-import SAL from '../data/kit-ia-na-sala-de-aula'
-import CTB from '../data/kit-ia-na-contabilidade'
-import ADV from '../data/kit-ia-na-advocacia'
-import CCI from '../data/kit-construir-com-ia'
-import FPA from '../data/kit-feito-para-agentes'
-import OPB from '../data/kit-one-person-business'
-import VIB from '../data/kit-vibe-coding'
-import DPV from '../data/kit-do-primeiro-visitante-ao-cliente'
-import DIA from '../data/kit-ia-no-dia-a-dia'
-import IPD from '../data/kit-ia-por-dentro'
+import { KITS } from '../data/kits'
+import { ReviewAsk } from '../components/ReviewAsk'
 
 /**
  * /books/<slug>/kit — the online kit of a book, inside the site.
@@ -86,7 +75,7 @@ import IPD from '../data/kit-ia-por-dentro'
 
 // One data module per book with a task kit (data/kit-<slug>.js): the parts
 // every kit has, plus `bands`, the sections only that book has.
-export const KITS = { 'ia-no-dia-a-dia': DIA, 'ia-por-dentro': IPD, 'ia-no-escritorio': ESC, 'ia-no-primeiro-trabalho': EMP, 'ia-no-pequeno-negocio': NEG, 'ia-no-atendimento-e-nas-vendas': ATD, 'ia-na-sala-de-aula': SAL, 'ia-na-contabilidade': CTB, 'ia-na-advocacia': ADV, 'construir-com-ia': CCI, 'feito-para-agentes': FPA, 'one-person-business': OPB, 'do-primeiro-visitante-ao-cliente': DPV, 'vibe-coding': VIB }
+export { KITS }
 
 export const KitContext = createContext(ESC)
 const useKit = () => useContext(KitContext)
@@ -629,7 +618,8 @@ function PromptCard({ task }) {
     const [allValues, setAllValues] = usePersisted('fields', {})
     const [system] = usePersisted('system', {})
     const values = { ...system, ...(allValues[task.id] ?? {}) }
-    const systemFields = SYSTEM.fields.filter(field => task.tpl.includes(`{${field.k}}`))
+    // A trail kit without a reader's system (Claude de ponta a ponta) has no system fields.
+    const systemFields = (SYSTEM?.fields ?? []).filter(field => task.tpl.includes(`{${field.k}}`))
     // The prompt knows the system's fields too, so an empty one prints its placeholder.
     const filled = { ...task, fields: [...task.fields, ...systemFields] }
     const setField = (key, value) => setAllValues(prev => ({ ...prev, [task.id]: { ...(prev[task.id] ?? {}), [key]: value } }))
@@ -1605,7 +1595,7 @@ export function BookKit() {
                                         component="span"
                                     >
                                         <IconArrowLeft size={16} />
-                                        {book.kit.label} · {book.title} · Volume {book.volume}
+                                        {book.kit.label} · {book.title} · {volumeLabel(book)}
                                     </Group>
                                 </Anchor>
                                 <Text c="gray.9"
@@ -1716,13 +1706,15 @@ export function BookKit() {
                 background="gray"
             />
 
+            <ReviewAsk book={book} />
+
             <CTABanner
                 subtitle={`Atualizado em ${UPDATES[0].date}`}
                 title={`Este kit acompanha o livro ${book.title}`}
                 description={`${UPDATES[0].text} Feito com o auxílio de inteligência artificial; revisado e aprovado por humanos.`}
                 cta={{ label: book.isOnSale === false ? 'Ver os livros' : 'Ver o livro', href: bookPath, icon: <IconArrowLeft size={20} />, size: 'lg' }}
                 secondaryCta={book.store ? { label: 'Ver na Amazon', href: book.kitStore ?? book.store, target: '_blank', icon: <IconExternalLink size={20} />, size: 'lg' } : undefined}
-                background="white"
+                background="gray"
             />
         </KitContext.Provider>
     )

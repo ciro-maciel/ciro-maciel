@@ -1,6 +1,7 @@
 import { Badge, Box, Group, Image, Stack, Text, Title } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { IconArrowRight } from '@tabler/icons-react'
+import { volumeLabel } from '../data/book-extras'
 
 /**
  * One book on a shelf: the cover, the volume and level, the title and the
@@ -27,14 +28,16 @@ export function BookCard({ book, line }) {
                 mt="md"
             >
                 <Group gap={6}>
-                    <Badge
-                        radius={0}
-                        variant="filled"
-                        color={book.levelColor}
-                        size="sm"
-                    >
-                        Nível {book.level}
-                    </Badge>
+                    {book.level && (
+                        <Badge
+                            radius={0}
+                            variant="filled"
+                            color={book.levelColor}
+                            size="sm"
+                        >
+                            Nível {book.level}
+                        </Badge>
+                    )}
                     <Text
                         fz={12}
                         fw={800}
@@ -42,7 +45,7 @@ export function BookCard({ book, line }) {
                         c="gray.5"
                         lts="1px"
                     >
-                        Volume {book.volume}
+                        {volumeLabel(book)}
                         {book.kit ? ' · com kit online' : ''}
                     </Text>
                 </Group>

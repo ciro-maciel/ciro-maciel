@@ -177,6 +177,37 @@ export function Books() {
                                 </Stack>
                             )
                         })}
+                        {/* A guide outside the series stands apart from the levels (22/12/2026). */}
+                        <Stack gap="xl">
+                            <Stack gap={6}>
+                                <Title
+                                    order={2}
+                                    fz={{ base: 26, md: 34 }}
+                                >
+                                    Guias independentes
+                                </Title>
+                                <Text
+                                    c="dimmed"
+                                    fz={17}
+                                    maw={640}
+                                >
+                                    Fora da série: uma ferramenta por livro, a fundo, com cada pedido testado.
+                                </Text>
+                            </Stack>
+                            <SimpleGrid
+                                cols={{ base: 1, xs: 2, md: 3 }}
+                                spacing={40}
+                                verticalSpacing={48}
+                            >
+                                {BOOKS.filter(book => !book.level).map(book => (
+                                    <BookCard
+                                        key={book.slug}
+                                        book={book}
+                                        line={book.menuLine}
+                                    />
+                                ))}
+                            </SimpleGrid>
+                        </Stack>
                         <Text
                             c="gray.5"
                             fz={14}
