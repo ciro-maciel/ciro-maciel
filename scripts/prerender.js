@@ -25,7 +25,7 @@ import BOOKS_JSON from '../src/data/books.json'
 import { BOOK_EXTRAS, SERIES, amazonSearch, volumeLabel } from '../src/data/book-extras.js'
 import { GUIDES, guidePath } from '../src/data/guides.js'
 import { CHAPTER_SUMMARIES } from '../src/data/chapter-summaries.js'
-import { AUTHOR, SITE_URL, guideSeo, guideLd, bookLd, bookSeo, booksSeo, breadcrumbLd, clip, kitLd, kitSeo, kitTaskSeo, sharedTaskNames, seriesLd, snippetIndexSeo, snippetLd, snippetSeo, alternativeSeo, alternativesIndexSeo, awesomeSeo, awesomeListSeo, appLd, faqLd, mcpIndexSeo, mcpSeo, mcpLd } from '../src/data/seo.js'
+import { AUTHOR, SITE_URL, guideSeo, guideLd, bookLd, bookSeo, booksSeo, breadcrumbLd, clip, kitLd, kitSeo, kitTaskSeo, sharedTaskNames, seriesLd, snippetIndexSeo, snippetLd, snippetSeo, alternativeSeo, alternativesIndexSeo, awesomeSeo, awesomeListSeo, appLd, faqLd, itemListLd, mcpIndexSeo, mcpSeo, mcpLd } from '../src/data/seo.js'
 import { KITS, PROFESSION_KITS } from '../src/data/kits.js'
 import { bookHome, standInBook } from '../src/data/kit-book.js'
 import { PROMPTS } from '../src/data/prompts.js'
@@ -41,7 +41,9 @@ import { CCM_STACK } from '../src/data/ccm-stack.js'
 import { VSCODE } from '../src/data/vscode.js'
 import { ASSISTANT_NAVIGATION } from '../src/data/assistant-navigation.js'
 import { LANDINGS } from '../src/data/vscode-landings.js'
-import { HERO, LINES, MCP_HOME, SHIFT, TOOLS } from '../src/data/site.js'
+import { HERO, HOME_BOOKS, LINES, MCP_HOME, SHIFT, TOOLS } from '../src/data/site.js'
+import { DEVELOPERS } from '../src/data/developers.js'
+import { PRICING } from '../src/data/pricing.js'
 
 // A kit the book.yml does not print (volumes 1 and 2) comes from BOOK_EXTRAS,
 // as in data/catalog.js, so its pages are written like the others.
@@ -103,7 +105,11 @@ function render(shell, { seo, ld = [], body }) {
     return html.replace('<div id="root"></div>', `<div id="root">${main(body)}</div>`)
 }
 
-async function write(path, html) {
+// The pages written in English say so on <html>: a screen reader and a search engine read the language there.
+const ENGLISH = /^\/(vscode|assistant-navigation|developers)(\/|$)/
+
+async function write(path, page) {
+    const html = ENGLISH.test(path) ? page.replace(/<html([^>]*)\slang="pt-BR"/, '<html$1 lang="en"') : page
     const file = path === '/' ? join(DIST, 'index.html') : join(DIST, path, 'index.html')
     await mkdir(dirname(file), { recursive: true })
     await writeFile(file, html)
@@ -527,7 +533,7 @@ async function toolsPage() {
 // are the founder's): only the text and the series JSON-LD go in.
 function homePage(shell) {
     const page = {
-        ld: [seriesLd()],
+        ld: [seriesLd(), itemListLd('Livros e páginas de Ciro Cesar Maciel', [...BOOKS.filter(book => HOME_BOOKS.includes(book.slug)).map(book => ({ name: book.title, path: `/books/${book.slug}` })), { name: 'Ferramentas', path: '/tools' }, { name: 'CCM Stack', path: '/ccm-stack' }, { name: 'Conectores MCP', path: '/mcp' }])],
         body: [
             `<h1>${HERO.titleLines.map(escape).join(' ')}</h1>`,
             `<p>${escape(HERO.description)}</p>`,
@@ -538,10 +544,81 @@ function homePage(shell) {
             `<h2>${escape(LINES.title)}</h2>${list(LINES.items.map(l => `${link(l.href, l.name)}: ${escape(l.sentence)}`))}`,
             `<h2>${escape(TOOLS.home.title)}</h2><p>${escape(TOOLS.home.description)} ${link('/tools', 'Ver as ferramentas')}</p>`,
             `<h2>${escape(MCP_HOME.home.title)}</h2><p>${escape(MCP_HOME.home.description)} ${link(MCP_HOME.home.cta.href, MCP_HOME.home.cta.label)}</p>`,
+            `<h2>API e preços</h2><p>${link('/developers', 'A documentação da API e dos servidores MCP')}, sem cadastro. ${link('/pricing', 'O que é grátis e quanto custa o resto')}.</p>`,
         ].join(''),
     }
     const scripts = page.ld.map(data => `<script type="application/ld+json">${JSON.stringify(data)}</script>`).join('\n')
     return shell.replace('</head>', `${scripts}\n</head>`).replace('<div id="root"></div>', `<div id="root">${main(page.body)}</div>`)
+}
+
+const table = (head, rows) => `<table><tr>${head.map(cell => `<th>${escape(cell)}</th>`).join('')}</tr>${rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</table>`
+const code = text => `<code>${escape(text)}</code>`
+
+// /developers (pages/Developers.jsx).
+function developersPage() {
+    const { path, hero, quickstart, mcp, operations, authentication, reliability, errors, agents, closing } = DEVELOPERS
+    const seo = { ...DEVELOPERS.seo, url: path }
+    const open = part => `<h2 id="${part.id}">${escape(part.eyebrow)}: ${escape(part.title)}</h2>${part.text ? `<p>${escape(part.text)}</p>` : ''}`
+    return {
+        seo,
+        ld: [
+            { ...snippetLd(seo), '@type': 'TechArticle', headline: seo.title, inLanguage: 'en' },
+            { '@context': 'https://schema.org', '@type': 'WebAPI', name: 'Ciro Cesar Maciel API', description: seo.description, documentation: `${SITE_URL}${path}`, url: 'https://api.ciromaciel.click', provider: { '@id': `${SITE_URL}/#person`, '@type': 'Person', name: AUTHOR }, isAccessibleForFree: true },
+            breadcrumbLd([HOME_CRUMB, { name: 'Developers', path }]),
+        ],
+        body: [
+            `<p>${escape(hero.eyebrow)}</p><h1>${escape(hero.title)}</h1><p>${escape(hero.description)}</p>`,
+            `<p>${link(hero.cta.href, hero.cta.label)} · ${link(hero.contract.href, hero.contract.label)}</p>`,
+            open(quickstart),
+            ...quickstart.samples.map(sample => `<h3>${escape(sample.label)}</h3><pre>${escape(sample.code)}</pre>`),
+            open(mcp),
+            list(mcp.servers.map(server => `<strong>${escape(server.name)}</strong>, ${link(server.url, server.url)}: ${escape(server.what)}`)),
+            `<pre>${escape(mcp.command)}</pre><p>${escape(mcp.note)}</p>`,
+            open(operations),
+            table(['Method', 'Path', 'What it does'], operations.items.map(op => [op.method, code(op.path), escape(op.summary)])),
+            open(authentication),
+            `<pre>${escape(authentication.code)}</pre>`,
+            table(['Scope', 'What it allows'], authentication.scopes.map(([scope, what]) => [code(scope), escape(what)])),
+            `<p>${link(authentication.link.href, authentication.link.label)}</p>`,
+            open(reliability),
+            ...reliability.items.map(item => `<h3>${escape(item.title)}</h3><p>${escape(item.text)}</p>`),
+            open(errors),
+            table(['Status', 'Code', 'What to do'], errors.items.map(item => [String(item.status), code(item.id), escape(item.action)])),
+            open(agents),
+            list(agents.links.map(item => `${link(item.href, item.label)}: ${escape(item.what)}`)),
+            `<h2>${escape(closing.title)}</h2><p>${escape(closing.text)} ${link(closing.link.href, closing.link.label)}</p>`,
+        ].join(''),
+    }
+}
+
+// /pricing (pages/Pricing.jsx), with each price as a schema.org Offer.
+function pricingPage() {
+    const { path, hero, free, books, plans, lines, faq, closing } = PRICING
+    const seo = { ...PRICING.seo, url: path }
+    const offer = (price, url, availability = 'InStock') => ({ '@type': 'Offer', price: price.amount, priceCurrency: price.currency, url, availability: `https://schema.org/${availability}` })
+    const products = [
+        ...books.groups.flatMap(group => group.items).map(book => ({ '@type': 'Book', '@id': `${SITE_URL}${book.page}#book`, name: book.name, url: `${SITE_URL}${book.page}`, bookFormat: 'https://schema.org/EBook', author: { '@type': 'Person', name: AUTHOR, url: SITE_URL }, offers: offer(book.price, book.store) })),
+        ...plans.items.map(plan => ({ '@type': 'SoftwareApplication', name: plan.name, applicationCategory: 'DeveloperApplication', url: `${SITE_URL}${plan.href}`, offers: offer(plan.price, `${SITE_URL}${plan.href}`, plan.availability) })),
+    ]
+    const open = part => `<h2 id="${part.id}">${escape(part.title)}</h2>${part.text ? `<p>${escape(part.text)}</p>` : ''}`
+    return {
+        seo,
+        ld: [snippetLd(seo), { '@context': 'https://schema.org', '@type': 'ItemList', name: seo.title, numberOfItems: products.length, itemListElement: products.map((item, index) => ({ '@type': 'ListItem', position: index + 1, item })) }, faqLd({ faq: faq.questions }), breadcrumbLd([HOME_CRUMB, { name: hero.eyebrow, path }])],
+        body: [
+            `<p>${escape(hero.eyebrow)}</p><h1>${escape(hero.title)}</h1><p>${escape(hero.description)}</p>`,
+            open(free),
+            list(free.items.map(item => `<strong>${escape(item.name)}</strong>: ${escape(item.text)} ${link(item.href, item.label)}`)),
+            open(books),
+            ...books.groups.map(group => `<h3>${escape(group.title)}</h3>${table(['Livro', 'Preço', 'Comprar'], group.items.map(book => [link(book.page, book.name), escape(book.priceText), link(book.store, 'Amazon')]))}`),
+            open(plans),
+            list(plans.items.map(plan => `<strong>${escape(plan.name)}</strong>: ${escape(plan.priceText)}. ${escape(plan.text)} ${link(plan.href, plan.label)}`)),
+            open(lines),
+            list(lines.items.map(line => link(line.href, line.name))),
+            open(faq),
+            ...faq.questions.map(item => `<h3>${escape(item.question)}</h3><p>${escape(item.answer)}</p>`),
+            `<p>${escape(closing.title)} ${escape(closing.text)} ${link(closing.link.href, closing.link.label)}</p>`,
+        ].join(''),
+    }
 }
 
 /** A free guide of a book (pages/Guide.jsx): what it is, the ten pages, and the form, which only the browser shows. */
@@ -594,6 +671,8 @@ await write(ALTERNATIVES.path, render(shell, alternativesIndexPage()))
 for (const item of ALTERNATIVES.items) await write(`${ALTERNATIVES.path}/${item.slug}`, render(shell, alternativePage(item)))
 await write(AWESOME.path, render(shell, awesomePage()))
 for (const list of Object.values(AWESOME_LISTS)) await write(`${AWESOME.path}/${list.slug}`, render(shell, awesomeListPage(list)))
+await write(DEVELOPERS.path, render(shell, developersPage()))
+await write(PRICING.path, render(shell, pricingPage()))
 await write(CCM_STACK.path, render(shell, ccmStackPage()))
 await write(VSCODE.path, render(shell, vscodePage()))
 for (const e of VSCODE.extensions) await write(e.path, render(shell, vscodeExtensionPage(e)))
@@ -606,7 +685,12 @@ await write('/tools', render(shell, await toolsPage()))
 for (const page of [
     { url: '/branding', title: 'Marca', description: 'Logotipo, símbolo, cores e tipografia — os arquivos e as regras para exibir a marca Ciro Cesar Maciel do jeito certo.' },
     { url: '/design-system', title: 'Design system', description: 'O design system que este site usa: princípios, tokens, a API dos componentes e o prompt para agentes.' },
+    { url: '/search', isNoindex: true, title: 'Busca', description: 'Procure em tudo o que o site tem: livros, kits, pedidos prontos, regras, agentes, ferramentas e conectores MCP.' },
     { url: '/legal/security', title: 'Segurança', description: 'Como este site é operado e o que fazer ao encontrar uma vulnerabilidade.' },
-]) await write(page.url, render(shell, { seo: page, body: `<h1>${escape(page.title)}</h1><p>${escape(page.description)}</p>` }))
+]) {
+    const html = render(shell, { seo: page, body: `<h1>${escape(page.title)}</h1><p>${escape(page.description)}</p>` })
+    // The results page repeats the others (pages/Search.jsx, useNoIndex): the static HTML says it too
+    await write(page.url, page.isNoindex ? html.replace('</head>', '<meta name="robots" content="noindex" />\n</head>') : html)
+}
 // The home last: dist/index.html is the shell every other page was made from.
 await write('/', homePage(shell))

@@ -1,0 +1,27 @@
+/* The switch between the two readers (ModeSwitch.jsx). */
+.mode-switch {
+    border: 1px solid var(--mantine-color-gray-3);
+    width: fit-content;
+}
+.mode-switch-option {
+    border: 0;
+    background: transparent;
+    color: var(--mantine-color-gray-7);
+    padding: 0 12px;
+    height: 34px;
+    cursor: pointer;
+}
+.mode-switch-option[aria-pressed='true'] {
+    background: var(--mantine-color-gray-2);
+    color: var(--mantine-color-gray-9);
+}
+.mode-switch-option:focus-visible {
+    outline: 2px solid var(--mantine-color-gray-9);
+    outline-offset: 2px;
+}
+@media (max-width: 62em) {
+    .mode-switch-option {
+        height: 44px;
+        padding: 0 20px;
+    }
+}

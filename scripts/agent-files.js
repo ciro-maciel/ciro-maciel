@@ -17,9 +17,8 @@
  *      address. Every prerendered page gets one, converted from the text the
  *      prerender already put in its HTML — one source for the two readers.
  *
- * It also publishes the MCP server card at /.well-known/mcp.json (and the
- * older SEP-1649 path), pointing at the tools' MCP server, and the Agent
- * Skills index at /.well-known/agent-skills/index.json.
+ * What depends on the finished pages (the Markdown of the tools, the documents
+ * under /.well-known/, the catalogs) is written last, by agent-pages.js.
  */
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -44,8 +43,6 @@ export const SHELL_ROUTES = [
     '/design-system',
     '/search',
     '/legal/security',
-    '/politica-de-privacidade',
-    '/kit/escritorio',
 ]
 
 // ─── HTML → Markdown ───
@@ -64,6 +61,7 @@ function inline(html) {
     return decode(
         html
             .replace(/<a\s[^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/gs, (_, href, text) => `[${inline(text)}](${absolute(decode(href))})`)
+            .replace(/<code>(.*?)<\/code>/gs, '`$1`')
             .replace(/<(strong|b)>(.*?)<\/\1>/gs, '**$2**')
             .replace(/<(em|i)>(.*?)<\/\1>/gs, '*$2*')
             .replace(/<br\s*\/?>/g, '  \n')
@@ -76,12 +74,19 @@ function list(html, ordered) {
     return items.map((item, i) => `${ordered ? `${i + 1}.` : '-'} ${inline(item)}`).join('\n')
 }
 
+function table(html) {
+    const rows = [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)].map(([, row]) => [...row.matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/gs)].map(([, cell]) => inline(cell).replaceAll('|', '\\|')))
+    const line = cells => `| ${cells.join(' | ')} |`
+    return [line(rows[0]), `|${'---|'.repeat(rows[0].length)}`, ...rows.slice(1).map(line)].join('\n')
+}
+
 export function htmlToMarkdown(html) {
     const blocks = []
-    const pattern = /<(h[1-6]|p|ul|ol|pre)[^>]*>(.*?)<\/\1>/gs
+    const pattern = /<(h[1-6]|p|ul|ol|pre|table)\b[^>]*>(.*?)<\/\1>/gs
     for (const [, tag, content] of html.matchAll(pattern)) {
         if (tag[0] === 'h') blocks.push(`${'#'.repeat(Number(tag[1]))} ${inline(content)}`)
         else if (tag === 'p') blocks.push(inline(content))
+        else if (tag === 'table') blocks.push(table(content))
         else if (tag === 'ul' || tag === 'ol') blocks.push(list(content, tag === 'ol'))
         else blocks.push(`\`\`\`\n${decode(content.replace(/<[^>]+>/g, ''))}\n\`\`\``)
     }
@@ -116,7 +121,10 @@ const yaml = text => `"${String(text).replaceAll('\\', '\\\\').replaceAll('"', '
  * The twin: frontmatter (title, description, canonical — what an agent reads
  * as the document's metadata), the page's text, and the way back.
  */
-export function markdownPage(body, address, meta = {}) {
+export const markdownPage = (body, address, meta) => markdownDocument(htmlToMarkdown(body), address, meta)
+
+/** Markdown with the frontmatter of its page and the way back to it. */
+export function markdownDocument(markdown, address, meta = {}) {
     const url = address === '/' ? `${SITE.url}/` : `${SITE.url}${address}`
     const front = [
         '---',
@@ -125,7 +133,7 @@ export function markdownPage(body, address, meta = {}) {
         `canonical: ${yaml(meta.canonical || url)}`,
         '---',
     ].filter(Boolean)
-    return `${front.join('\n')}\n\n${htmlToMarkdown(body)}\n\n---\n\nPágina: ${url} · O site inteiro em texto: ${SITE.url}/llms.txt\n`
+    return `${front.join('\n')}\n\n${markdown.trim()}\n\n---\n\nPágina: ${url} · O site inteiro em texto: ${SITE.url}/llms.txt\n`
 }
 
 // ─── 404 ───
@@ -162,22 +170,6 @@ export function notFoundHtml(shell) {
     return html
 }
 
-// ─── MCP server card ───
-//
-// The shape of the MCP Registry's server.json (the base SEP-2127 builds on):
-// reverse-DNS `name`, `remotes[]` with the Streamable HTTP endpoint. The same
-// card is published at the SEP-1649 path for clients that still look there.
-export const MCP_CARD = {
-    $schema: 'https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json',
-    name: 'click.ciromaciel/tools',
-    title: `Ferramentas de ${SITE.name}`,
-    description: 'Ferramentas gratuitas de Ciro Cesar Maciel para assistentes de IA, sem login.',
-    version: '0.2.0',
-    websiteUrl: `${SITE.url}/tools`,
-    icons: [{ src: `${SITE.url}/icon.png`, mimeType: 'image/png', sizes: ['512x512'] }],
-    remotes: [{ type: 'streamable-http', url: MCP_URL }],
-}
-
 // ─── Agent Skills ───
 //
 // The Agent Skills Discovery index (Cloudflare's RFC, schema 0.2.0): one
@@ -188,7 +180,7 @@ export const SKILL_NAME = 'ciro-cesar-maciel-tools'
 
 export const SKILL_MD = `---
 name: ${SKILL_NAME}
-description: Free tools by Ciro Cesar Maciel over MCP, no login - generate passwords and favicons, compare time zones, draw charts from CSV, text to speech (MP3), and read any web page as Markdown. Also the books "O Novo Básico" on using AI at work, in Portuguese.
+description: Free tools by Ciro Cesar Maciel over MCP or REST, no login - generate passwords and favicons, compare time zones, draw charts from CSV, text to speech (MP3), backgrounds, mind maps, and read any web page as Markdown. Also the books "O Novo Básico" on using AI at work, in Portuguese, with prices.
 ---
 
 # Ciro Cesar Maciel: tools and books
@@ -206,19 +198,22 @@ server, or when they ask about learning to use AI at work in Portuguese.
 | A text read aloud, as an MP3 | \`text_to_speech\` |
 | A favicon set from initials or one emoji | \`generate_favicon\` |
 | The content of a public web page, as clean Markdown | \`web_to_markdown\` |
+| A book on using AI at work, in Portuguese | the docs server below, or ${SITE.url}/books.json |
 
 Every tool also has a page that runs in the browser: ${SITE.url}/tools
 
 ## How to call
 
 - MCP endpoint: ${MCP_URL} (Streamable HTTP, no authentication).
+- Search and read this site: https://api.ciromaciel.click/docs/mcp (Streamable HTTP, no authentication).
+- REST: https://api.ciromaciel.click, described at ${SITE.url}/openapi.json. No key needed; ${SITE.url}/auth.md has the free one.
 - Server card: ${SITE.url}/.well-known/mcp.json
 - Add it to Claude, ChatGPT or any MCP client as a remote server with that URL.
 
 ## When NOT to use
 
-- Paid plans, carts or prices: nothing is sold on ${SITE.url.replace('https://', '')}. The
-  books are sold on Amazon; the extensions are in the Chrome Web Store and Open VSX.
+- Checkout: ${SITE.url.replace('https://', '')} has no cart. The books are sold on Amazon and the
+  extensions are in the Chrome Web Store and Open VSX. The prices are at ${SITE.url}/pricing.md
 - Backend infrastructure (login, payments, storage, hosting) is another product:
   https://myinfrastructure.click/llms.txt
 
@@ -285,13 +280,6 @@ export async function buildAgentFiles() {
         twins++
     }
 
-    const card = `${JSON.stringify(MCP_CARD, null, 4)}\n`
-    await write(join(DIST, '.well-known', 'mcp.json'), card)
-    await write(join(DIST, '.well-known', 'mcp', 'server-card.json'), card)
-
-    await write(join(DIST, '.well-known', 'agent-skills', SKILL_NAME, 'SKILL.md'), SKILL_MD)
-    await write(join(DIST, '.well-known', 'agent-skills', 'index.json'), `${JSON.stringify(skillsIndex(SKILL_MD), null, 4)}\n`)
-
     // With the SPA fallback gone, an address in the sitemap with no file is a
     // 404 in production. Fail here, where it is cheap.
     const sitemap = await readFile(join(DIST, 'sitemap.xml'), 'utf8')
@@ -300,7 +288,7 @@ export async function buildAgentFiles() {
         .filter(path => !existsSync(join(DIST, path, 'index.html')))
     if (missing.length) throw new Error(`agent-files: sitemap addresses without a file (they would answer 404): ${missing.join(', ')}`)
 
-    console.log(`[agent-files] 404.html + 404.md, ${twins} Markdown twins, ${SHELL_ROUTES.length} shell routes, MCP card, Agent Skills index`)
+    console.log(`[agent-files] 404.html + 404.md, ${twins} Markdown twins, ${SHELL_ROUTES.length} shell routes`)
 }
 
 if (import.meta.main) await buildAgentFiles()

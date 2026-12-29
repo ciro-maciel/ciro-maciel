@@ -29,6 +29,8 @@ import { AGENTS } from './data/agents'
 import { NotFound } from './pages/NotFound'
 import { Search } from './pages/Search'
 import { TrustPage } from './pages/TrustPage'
+import { Developers } from './pages/Developers'
+import { Pricing } from './pages/Pricing'
 import { ABOUT, CONTACT } from './data/trust'
 
 /* O DESIGN SYSTEM É `lazy()`, E SOZINHO. São 3.5k linhas com toda a API do
@@ -207,6 +209,15 @@ export function App() {
                     <Route
                         path="/assistant-navigation"
                         element={<AssistantNavigation />}
+                    />
+                    {/* THE DOCS OF THE API and THE PRICES (29/12/2026): pages/Developers.jsx, pages/Pricing.jsx. */}
+                    <Route
+                        path="/developers"
+                        element={<Developers />}
+                    />
+                    <Route
+                        path="/pricing"
+                        element={<Pricing />}
                     />
                     {/* THE MCP CONNECTORS (21/10/2026): what an MCP connector
                         is, and one page per connector, from the catalog of

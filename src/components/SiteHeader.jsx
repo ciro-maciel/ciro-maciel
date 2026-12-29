@@ -6,6 +6,7 @@ import { IconChevronDown } from '@tabler/icons-react'
 import { Logotype, SECTION_BACKGROUNDS, scrollBehavior } from '@ciromaciel/components-kit'
 
 import { MegaMenu } from './MegaMenu'
+import { ModeSwitch } from './ModeSwitch'
 import { SiteSearch } from './search/SiteSearch'
 import { MENUS } from '../data/catalog'
 import { SITE } from '../data/site'
@@ -242,6 +243,7 @@ export function SiteHeader({ ctas = [] }) {
                                 style={{ flexShrink: 0 }}
                             >
                                 <SiteSearch />
+                                <ModeSwitch visibleFrom="md" />
                                 {ctas.map((cta, index) => (
                                     <Cta
                                         key={cta.label}
@@ -319,6 +321,9 @@ export function SiteHeader({ ctas = [] }) {
                     mx="-md"
                 >
                     <Divider mb="md" />
+                    <Box px="md" pb="md">
+                        <ModeSwitch onChange={closeDrawer} />
+                    </Box>
                     <Stack gap={0}>
                         {MENUS.map(menu => (
                             <Box key={menu.label}>

@@ -103,6 +103,9 @@ const SOLUTIONS = [
 ]
 
 export const MOVED = [
+    // Until 29/12/2026 these two were an empty shell that only React sent on: a crawler read a copy of the home
+    { from: '/politica-de-privacidade', to: 'https://ciromaciel.click/legal/privacy' },
+    { from: '/kit/escritorio', to: 'https://ciromaciel.click/books/ia-no-escritorio/kit' },
     ...TEXT_TO_SPEECH_VOICES.map(slug => ({ from: `/tools/text-to-speech/${slug}`, to: 'https://ciromaciel.click/tools/text-to-speech' })),
     ...SOLUTIONS.map(slug => ({ from: `/solutions/${slug}`, to: `https://myinfrastructure.click/solutions/${slug}` })),
 ]

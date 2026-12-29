@@ -1,0 +1,104 @@
+[
+  {
+    "method": "POST",
+    "path": "/v1/passwords",
+    "id": "createPassword",
+    "summary": "Generate a password"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/timezone-comparisons",
+    "id": "compareTimezones",
+    "summary": "Compare time zones"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/charts",
+    "id": "createChart",
+    "summary": "Draw a chart from CSV"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/favicons",
+    "id": "createFavicon",
+    "summary": "Generate a favicon set"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/backgrounds",
+    "id": "createBackground",
+    "summary": "Generate a background image"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/mindmaps",
+    "id": "createMindmap",
+    "summary": "Create a mind map"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/markdown",
+    "id": "convertPageToMarkdown",
+    "summary": "Read a web page as Markdown"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/speeches",
+    "id": "createSpeech",
+    "summary": "Read a text aloud"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/jobs/{jobId}",
+    "id": "getJob",
+    "summary": "Read a job"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/batch",
+    "id": "runBatch",
+    "summary": "Run several operations in one call"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/tools",
+    "id": "listTools",
+    "summary": "List the tools"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/books",
+    "id": "listBooks",
+    "summary": "List the books"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/books/{slug}",
+    "id": "getBook",
+    "summary": "Read a book"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/search",
+    "id": "searchSite",
+    "summary": "Search the site"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/usage",
+    "id": "getUsage",
+    "summary": "Read the use of your key"
+  },
+  {
+    "method": "GET",
+    "path": "/ask",
+    "id": "askSiteByQuery",
+    "summary": "Ask the site"
+  },
+  {
+    "method": "POST",
+    "path": "/ask",
+    "id": "askSite",
+    "summary": "Ask the site, with context"
+  }
+]

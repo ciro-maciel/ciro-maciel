@@ -52,6 +52,8 @@ const ROUTES = [
     { path: '/vscode/rest-studio', changefreq: 'monthly', priority: '0.7' },
     { path: '/vscode/zen-theme', changefreq: 'monthly', priority: '0.7' },
     { path: '/vscode/assistencia-dev-tracker', changefreq: 'monthly', priority: '0.7' },
+    { path: '/developers', changefreq: 'weekly', priority: '0.9' },
+    { path: '/pricing', changefreq: 'weekly', priority: '0.8' },
     { path: '/branding', changefreq: 'yearly', priority: '0.5' },
     { path: '/design-system', changefreq: 'yearly', priority: '0.5' },
     { path: '/about', changefreq: 'yearly', priority: '0.5' },

@@ -16,8 +16,7 @@
  *              `public/tools.json`, que a página /tools e o sitemap leem.
  *   apps       depois do build: constrói cada `apps/<id>/website` e copia
  *              para `dist/tools/<id>/`, escreve as páginas de busca dela
- *              (`apps/<id>/pages.json`) e acrescenta as ferramentas ao
- *              `dist/llms.txt`.
+ *              (`apps/<id>/pages.json`).
  *
  * O CACHE (16/10/2026). Cada deploy recompilava as 18 ferramentas, uma por
  * vez, e o Chromium gerava o HTML de todas: 4min35s de um build de 4min49s,
@@ -42,7 +41,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { availableParallelism } from 'node:os'
-import { cp, mkdir, readdir, readFile, writeFile, appendFile, access } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, writeFile, access } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join, dirname, resolve } from 'node:path'
 
@@ -282,17 +281,6 @@ async function apps() {
     await mkdir(CACHE_DIR, { recursive: true })
     await writeFile(MANIFEST, JSON.stringify({ misses: misses.map(({ id, key }) => ({ id, key })), hits: hits.map(t => t.id) }, null, 4))
 
-    if (tools.length) {
-        const lines = tools.map(t => `- [${t.title['pt-BR']}](${t.url}): ${t.description['pt-BR']}`)
-        await appendFile(
-            join(DIST, 'llms.txt'),
-            // O MCP (https://mcp.tools.ciromaciel.click) entra neste texto no dia
-            // em que estiver no ar — antes disso, o convite levaria o agente
-            // a um endereço que não responde.
-            `\n## Ferramentas\n\nGratuitas, sem cadastro. A lista completa, com os parâmetros de cada uma, está em\n[/tools.json](https://ciromaciel.click/tools.json).\n\n${lines.join('\n')}\n`,
-            'utf-8'
-        )
-    }
     console.log(`\n✓ ${tools.length} ferramenta(s) em dist/tools`)
 }
 

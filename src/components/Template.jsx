@@ -4,8 +4,9 @@ import { Layout, scrollBehavior } from '@ciromaciel/components-kit'
 import { SiteHeader } from './SiteHeader'
 import { SiteFooter } from './SiteFooter'
 import { FOOTER } from '../data/catalog'
-import { IconBrandGithub, IconMailOpened } from '@tabler/icons-react'
-import { SITE } from '../data/site'
+import { AgentView } from './AgentView'
+import { useAgentMode } from '../hooks/use-agent-mode'
+import { IconMailOpened } from '@tabler/icons-react'
 
 /**
  * Casca do site: o SiteHeader, com os menus, e o rodapé (SiteFooter) em volta da
@@ -13,10 +14,14 @@ import { SITE } from '../data/site'
  */
 export function Template() {
     const location = useLocation()
+    const { isAgent, setMode } = useAgentMode()
 
     useEffect(() => {
-        window.scrollTo({ top: 0, behavior: scrollBehavior() })
-    }, [location.pathname])
+        // An address with an anchor opens on it: every error of the API links to its line of /developers
+        const target = location.hash && document.getElementById(location.hash.slice(1))
+        if (target) target.scrollIntoView()
+        else window.scrollTo({ top: 0, behavior: scrollBehavior() })
+    }, [location.pathname, isAgent])
 
     return (
         <Layout>
@@ -26,7 +31,8 @@ export function Template() {
                 long history of the logotype's size is in SiteHeader. */}
             <SiteHeader
                 ctas={[
-                    { label: 'GitHub', href: SITE.github, icon: IconBrandGithub, isHiddenOnPhone: true },
+                    // 29/12/2026: GitHub left the bar (it is in the footer) and the switch between the two
+                    // readers, person and agent, took its place (ModeSwitch.jsx).
                     // 31/10/2026: the filled button captures the contact (the letters) instead of
                     // sending people to LinkedIn; LinkedIn stays in the footer.
                     { label: 'Receber as cartas', scrollTo: 'cartas', icon: IconMailOpened },
@@ -34,7 +40,7 @@ export function Template() {
             />
 
             <main style={{ flex: 1 }}>
-                <Outlet />
+                {isAgent ? <AgentView onLeave={() => setMode(false)} /> : <Outlet />}
             </main>
 
             {/* THE FOOTER (SiteFooter.jsx): the same one on every tool page

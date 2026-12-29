@@ -6,9 +6,9 @@
   "scripts": {
     "predev": "bun scripts/sync-art.js && bun scripts/sync-awesome.js && bun scripts/build-tools.js registry && bun scripts/build-mcp.js && bun scripts/generate-llms.js",
     "dev": "vite",
-    "prebuild": "bun scripts/sync-art.js && bun scripts/sync-awesome.js && bun scripts/build-tools.js registry && bun scripts/build-mcp.js && bun scripts/generate-llms.js && node scripts/generate-sitemap.js",
+    "prebuild": "bun scripts/sync-art.js && bun scripts/sync-awesome.js && bun scripts/build-tools.js registry && bun scripts/build-mcp.js && bun scripts/sync-api.js && bun scripts/generate-llms.js && node scripts/generate-sitemap.js",
     "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-ssr",
-    "postbuild": "bun scripts/sync-footer.js && bun scripts/build-tools.js apps && bun scripts/prerender-tools.js && bun scripts/prerender-legal.js && bun scripts/prerender.js && bun scripts/agent-files.js && bun scripts/search-index.js && bun scripts/ssr.js && bun scripts/redirect-pages.js && bun scripts/sitemap-dates.js && bun scripts/seo-guard.js",
+    "postbuild": "bun scripts/sync-footer.js && bun scripts/build-tools.js apps && bun scripts/prerender-tools.js && bun scripts/prerender-legal.js && bun scripts/prerender.js && bun scripts/agent-files.js && bun scripts/search-index.js && bun scripts/ssr.js && bun scripts/redirect-pages.js && bun scripts/sitemap-dates.js && bun scripts/seo-guard.js && bun scripts/agent-pages.js && bun scripts/agent-audit.js",
     "preview": "vite preview",
     "sitemap": "node scripts/generate-sitemap.js",
     "books": "bun scripts/sync-books.js",

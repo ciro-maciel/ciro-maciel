@@ -1,0 +1,17 @@
+{
+  "resource": "https://api.ciromaciel.click/",
+  "resource_name": "Ciro Cesar Maciel API",
+  "resource_logo_uri": "https://ciromaciel.click/icon.png",
+  "resource_documentation": "https://ciromaciel.click/developers",
+  "authorization_servers": [
+    "https://api.ciromaciel.click"
+  ],
+  "scopes_supported": [
+    "tools:run",
+    "site:read",
+    "usage:read"
+  ],
+  "bearer_methods_supported": [
+    "header"
+  ]
+}

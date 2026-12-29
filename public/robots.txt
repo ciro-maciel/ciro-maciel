@@ -47,6 +47,10 @@ Sitemap: https://ciromaciel.click/sitemap.txt
 Sitemap: https://ciromaciel.click/feed.xml
 Sitemap: https://ciromaciel.click/atom.xml
 
+# The structured data of every page in one file, for whoever wants the catalog as data
+# (Schema Feeds, github.com/nlweb-ai/website). Written by scripts/agent-pages.js.
+schemamap: https://ciromaciel.click/schemamap.xml
+
 # O ponto de entrada para quem lê como máquina (llmstxt.org): quem é, o que
 # existe, onde está e — o que importa tanto quanto — o que este site NÃO faz.
 # Ele existe porque a permissão acima sozinha não bastava: este site é uma SPA,

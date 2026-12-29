@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+  "version": "1.0.0",
+  "icons": [
+    {
+      "src": "https://ciromaciel.click/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ],
+  "name": "click.ciromaciel/docs",
+  "title": "Ciro Cesar Maciel — documentation",
+  "description": "Search and read ciromaciel.click: books, kits, prompts, rules and the API guide.",
+  "websiteUrl": "https://ciromaciel.click/developers",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.ciromaciel.click/docs/mcp"
+    }
+  ]
+}

@@ -8,7 +8,7 @@ import { ShiftRail } from '../components/ShiftRail'
 import { LineShowcase } from '../components/LineShowcase'
 import { CenteredSplit } from '../components/CenteredSplit'
 import '../home.css'
-import { SITE, HERO, SHIFT, PATH, SHELF, BUILD, TOOLS, MEDIA_MAW } from '../data/site'
+import { HOME_BOOKS as HOME_BOOK_SLUGS, SITE, HERO, SHIFT, PATH, SHELF, BUILD, TOOLS, MEDIA_MAW } from '../data/site'
 import { BOOKS, LINK_NAMES } from '../data/catalog'
 import { HOME_GUIDE, guidePath } from '../data/guides'
 import { CCM_STACK } from '../data/ccm-stack'
@@ -20,7 +20,7 @@ import '../books.css'
 // The shelf on the home since 31/10/2026: one book per moment (the steps above already send each
 // reader to theirs); the whole series is one click away, on /books.
 // One book per level, in level order (08/11/2026): the shelf shows the whole climb, from the first request to the profession.
-const HOME_BOOKS = BOOKS.filter(book => ['ia-no-dia-a-dia', 'ia-no-escritorio', 'construir-com-ia', 'forward-deployed-engineer'].includes(book.slug))
+const HOME_BOOKS = BOOKS.filter(book => HOME_BOOK_SLUGS.includes(book.slug))
 
 /**
  * The before/after pair that opens the shift section.

@@ -5,7 +5,8 @@
  *
  * THE RULE THIS FILE OBEYS (brand/arquitetura.md, rewritten 01/10/2026): the
  * root shows what is live, with its name and one line, and sends each thing
- * to where it is bought or used. No price here, no plan, no cart: those live
+ * to where it is bought or used. No price here, no plan, no cart (the one page
+ * with prices is /pricing, since 29/12/2026, data/pricing.js): those live
  * in each thing's own store — Amazon, Chrome Web Store, the VS Code
  * Marketplace, myinfrastructure.click, or the tool's own page. Nothing that is
  * not live enters, not even as "em breve".
@@ -234,6 +235,8 @@ export const MENUS = [
                     { name: 'YouTube', description: 'Os vídeos das ferramentas e do caminho', icon: IconBrandYoutube, href: SITE.youtube, where: '@ciro-maciel' },
                     { name: 'Branding', description: 'O sistema visual da casa, aberto', icon: IconPalette, to: '/branding' },
                     { name: 'Design system', description: 'Os componentes e as regras, para pessoas e agentes', icon: IconComponents, to: '/design-system' },
+                    { name: 'Desenvolvedores', description: 'A API e os servidores MCP, sem cadastro', icon: IconCode, to: '/developers' },
+                    { name: 'Preços', description: 'O que é grátis e quanto custa o resto', icon: IconBook, to: '/pricing' },
                 ],
             },
         ],
@@ -265,6 +268,7 @@ export const FOOTER_SECTIONS = [
             internal('Agentes com cargo', '/agents'),
             internal('Alternativas para Mac', '/alternatives'),
             internal('Listas awesome', '/awesome'),
+            internal('Preços', '/pricing'),
         ],
     },
     {
@@ -298,6 +302,7 @@ export const FOOTER_SECTIONS = [
             internal('Termos de uso', '/legal/terms'),
             internal('Privacidade', '/legal/privacy'),
             internal('Segurança', '/legal/security'),
+            internal('Desenvolvedores e API', '/developers'),
             { label: 'LLMs.txt (IA)', href: '/llms.txt' },
         ],
     },

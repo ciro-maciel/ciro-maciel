@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+  "version": "1.0.0",
+  "icons": [
+    {
+      "src": "https://ciromaciel.click/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ],
+  "name": "click.ciromaciel/tools",
+  "title": "Ciro Cesar Maciel — Free Tools",
+  "description": "Free, no sign-in: favicons, web to Markdown, CSV to chart, text to speech, time zones, passwords.",
+  "websiteUrl": "https://ciromaciel.click/tools",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.tools.ciromaciel.click/mcp"
+    }
+  ]
+}

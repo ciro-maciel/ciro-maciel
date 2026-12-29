@@ -1,0 +1,46 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "Ciro Cesar Maciel",
+  "description": "Answers what ciromaciel.click has for a need: a book, a free kit, a prompt, a tool or an MCP connector, with the address of each page.",
+  "url": "https://api.ciromaciel.click/a2a",
+  "preferredTransport": "JSONRPC",
+  "version": "1.0.0",
+  "provider": {
+    "organization": "Ciro Cesar Maciel",
+    "url": "https://ciromaciel.click"
+  },
+  "documentationUrl": "https://ciromaciel.click/developers",
+  "iconUrl": "https://ciromaciel.click/icon.png",
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": [
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "text/plain",
+    "application/json"
+  ],
+  "skills": [
+    {
+      "id": "find-on-site",
+      "name": "Find what the site has for a need",
+      "description": "Takes a need in plain words and returns the pages that serve it, best first, with title, address and what each offers.",
+      "tags": [
+        "search",
+        "books",
+        "ai",
+        "tools",
+        "mcp",
+        "portuguese"
+      ],
+      "examples": [
+        "Qual livro ensina IA para advogado?",
+        "Preciso de uma ferramenta para transformar CSV em gráfico",
+        "MCP connector for Google Search Console"
+      ]
+    }
+  ]
+}

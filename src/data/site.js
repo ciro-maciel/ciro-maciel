@@ -390,6 +390,9 @@ export const MEDIA_MAW = 420
 // é a frase de cada produto como o site da linha a diz, e a arte é a do hero de
 // lá, para quem clica reconhecer onde chegou. Só entra produto no ar: Community
 // (Operations) e Blogs/Pages (Marketing) ficam fora até abrirem. Sem preço.
+// The books on the home's shelf (pages/Home.jsx) and in its structured data (scripts/prerender.js), one per level.
+export const HOME_BOOKS = ['ia-no-dia-a-dia', 'ia-no-escritorio', 'construir-com-ia', 'forward-deployed-engineer']
+
 export const LINES = {
     title: 'As outras linhas',
     // 31/10/2026: the section finally has a header, the second half of the headline's promise.

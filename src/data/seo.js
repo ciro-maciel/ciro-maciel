@@ -287,6 +287,17 @@ export function faqLd(item) {
     }
 }
 
+/** A list the page shows, each item pointing to its page. */
+export function itemListLd(name, items) {
+    return {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name,
+        numberOfItems: items.length,
+        itemListElement: items.map((item, index) => ({ '@type': 'ListItem', position: index + 1, name: item.name, url: absolute(item.path) })),
+    }
+}
+
 /** The free app an alternative page recommends, as schema.org SoftwareApplication. */
 export function appLd(app) {
     return {
