@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { auditPage } from '../scripts/agent-audit.js'
 import { htmlToMarkdown, markdownDocument } from '../scripts/agent-files.js'
-import { CATALOG_ENTRIES, booksJson, headOf } from '../scripts/agent-pages.js'
+import { CATALOG_ENTRIES, appScreenHtml, booksJson, headOf } from '../scripts/agent-pages.js'
 import { llmsFiles } from '../scripts/generate-llms.js'
 import { screenToMarkdown } from '../scripts/page-markdown.js'
 import { readSnapshot } from '../scripts/sync-api.js'
@@ -80,4 +80,12 @@ test('the browser tools say what they are, and the ones that act do not call the
     }
     expect(tools.open_page.annotations.readOnlyHint).toBe(false)
     expect(tools.convert_page_to_markdown.annotations.untrustedContentHint).toBe(true)
+})
+
+test('a screen inside a tool stays out of the search and still announces its Markdown', () => {
+    const html = appScreenHtml('<html><head><meta name="robots" content="index, follow" /></head><body></body></html>', '/tools/explore-s3/changelog')
+    expect(html).toContain('<meta name="robots" content="noindex, follow" />')
+    expect(html).not.toContain('content="index, follow"')
+    expect(html).toContain('href="/tools/explore-s3/changelog/index.md"')
+    expect(appScreenHtml(html, '/tools/explore-s3/changelog')).toBe(html)
 })

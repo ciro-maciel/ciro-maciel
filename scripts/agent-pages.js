@@ -79,8 +79,30 @@ function collectStructuredData(html) {
     }
 }
 
+/**
+ * A screen inside a tool (its changelog, its preferences) is a copy of the
+ * tool's shell, empty until the app runs, and its canonical is the tool. It
+ * stays out of the search, and an agent that lands there reads the tool's page.
+ */
+export function appScreenHtml(html, address) {
+    const robots = '<meta name="robots" content="noindex, follow" />'
+    const marked = /<meta[^>]*name="robots"[^>]*>/i.test(html) ? html.replace(/<meta[^>]*name="robots"[^>]*>/i, robots) : html.replace('</head>', `${robots}\n</head>`)
+    return marked.includes('type="text/markdown"') ? marked : marked.replace('</head>', `${headOf(address)}\n</head>`)
+}
+
+function completeAppScreen({ file, html, address }) {
+    const canonical = html.match(/<link[^>]*rel="canonical"[^>]*href="([^"]+)"/i)?.[1]?.replace(SITE.url, '').replace(/\/$/, '')
+    if (!canonical || !address.startsWith(`${canonical}/`)) return false
+    const tool = join(DIST, canonical, 'index.md')
+    if (!existsSync(tool)) return false
+    writeFileSync(file.replace(/\.html$/, '.md'), readFileSync(tool, 'utf8'))
+    writeFileSync(file, appScreenHtml(html, address))
+    return true
+}
+
 function everyPage() {
     const counts = { pages: 0, fromScreen: 0 }
+    const screens = []
     for (const file of htmlFiles()) {
         let html = readFileSync(file, 'utf8')
         if (isRedirect(html)) continue
@@ -90,7 +112,10 @@ function everyPage() {
         const isThin = existsSync(twin) && readFileSync(twin, 'utf8').length < THIN
         if (isThin || !existsSync(twin)) {
             const markdown = markdownOfScreen(html, address)
-            if (!markdown) continue
+            if (!markdown) {
+                screens.push({ file, html, address })
+                continue
+            }
             writeFileSync(twin, markdown)
             counts.fromScreen++
         }
@@ -101,6 +126,7 @@ function everyPage() {
         }
         counts.pages++
     }
+    for (const screen of screens) if (completeAppScreen(screen)) counts.pages++
     return counts
 }
 
