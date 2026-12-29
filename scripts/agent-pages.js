@@ -238,6 +238,9 @@ function wellKnown() {
     put('mcp.json', { ...card, servers: [card, readSnapshot('mcp-docs-card.json')] })
     put(`agent-skills/${SKILL_NAME}/SKILL.md`, SKILL_MD)
     put('agent-skills/index.json', skillsIndex(SKILL_MD))
+    // RFC 9116. A year from this build: every deploy renews it
+    const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
+    put('security.txt', `Contact: ${URL_OF('/contact')}\nExpires: ${expires}\nPreferred-Languages: pt, en\nPolicy: ${URL_OF('/legal/security')}\nCanonical: ${URL_OF('/.well-known/security.txt')}\n`)
 }
 
 // ─── The root ───

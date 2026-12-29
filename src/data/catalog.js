@@ -303,6 +303,7 @@ export const FOOTER_SECTIONS = [
             internal('Privacidade', '/legal/privacy'),
             internal('Segurança', '/legal/security'),
             internal('Desenvolvedores e API', '/developers'),
+            external('Skills para o seu agente', 'https://github.com/ciro-maciel/agent-kit'),
             { label: 'LLMs.txt (IA)', href: '/llms.txt' },
         ],
     },

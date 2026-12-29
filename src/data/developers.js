@@ -24,7 +24,7 @@ export const DEVELOPERS = {
     },
     hero: {
         eyebrow: 'For developers and their agents',
-        title: 'Your first call works before you sign up for anything.',
+        title: 'Ciro Cesar Maciel API: your first call works before you sign up.',
         description: 'The tools of this site, and everything written on it, from your code or from your agent. No account, no card, no key to start. Every operation is in one OpenAPI 3.1 document, and every error says what to do next.',
         cta: { label: 'Make the first call', href: '#quickstart' },
         contract: { label: 'Open the OpenAPI document', href: '/openapi.json' },
@@ -50,7 +50,7 @@ export const DEVELOPERS = {
             { name: 'Docs', what: 'Finds and reads this site: the books, the kits, the prompts and this guide.', url: DOCS_MCP },
         ],
         command: `claude mcp add --transport http ciromaciel-tools ${TOOLS_MCP}\nclaude mcp add --transport http ciromaciel-docs ${DOCS_MCP}`,
-        note: 'In a browser that supports WebMCP, every page of this site also registers its own tools: search, read a page, list the books, generate a password and turn a page into Markdown.',
+        note: 'In a browser that supports WebMCP, every page of this site also registers its own tools: search, get a page, list the books, draw a chart, turn any page into Markdown and switch between the view for people and the view for agents.',
     },
     operations: {
         id: 'operations',
@@ -77,7 +77,7 @@ export const DEVELOPERS = {
         eyebrow: 'What to count on',
         title: 'Built for a program that retries.',
         items: [
-            { title: 'Sandbox', text: `Put /sandbox before the path, as in ${API}/sandbox/v1/charts, and you get a fixed example of the answer. Nothing runs, so it is safe for tests.` },
+            { title: 'Sandbox', text: `Put /sandbox before the path, as in ${API}/sandbox/v1/charts, and you get a fixed example of the answer. Nothing runs, so it is safe for tests. The whole list is at ${API}/sandbox.` },
             { title: 'Safe retries', text: 'Send an Idempotency-Key in any POST under /v1. The same key with the same body gives back the first answer for 24 hours, with the header Idempotency-Replayed.' },
             { title: 'Limits you can see', text: 'Every answer carries RateLimit and RateLimit-Policy. Over the limit, the answer is 429 with Retry-After in seconds.' },
             { title: 'Long jobs', text: 'A speech answers 202 with an address in Location. Read it until status is succeeded or failed.' },
@@ -115,7 +115,7 @@ export const DEVELOPERS = {
             { label: 'auth.md', href: '/auth.md', what: 'how to get a key, step by step' },
             { label: 'pricing.md', href: '/pricing.md', what: 'what is free and what has a price' },
             { label: 'ard.json', href: '/.well-known/ard.json', what: 'the catalog of servers, API, agent and skills' },
-            { label: 'Ask the site', href: `${API}/ask?query=chart`, what: 'NLWeb: a question in, the pages that answer it out' },
+            { label: 'Ask the site', href: '/ask?query=chart', what: 'NLWeb: a question in, the pages that answer it out' },
             { label: 'A2A agent card', href: '/.well-known/agent-card.json', what: 'the site as an agent other agents can message' },
             { label: 'Skills and plugin', href: REPO, what: 'the public repository with the skills, the plugin and AGENTS.md' },
         ],

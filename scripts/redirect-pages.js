@@ -1,25 +1,20 @@
 /**
- * ADDRESSES THAT MOVED, WRITTEN AS PAGES THAT SEND THE VISITOR ON.
+ * ADDRESSES THAT MOVED, SENT ON BY THE SERVER.
  *
- *   bun scripts/redirect-pages.js     (the last step of `postbuild`)
+ *   bun scripts/redirect-pages.js     (a step of `postbuild`)
  *
- * The Hoster serves static files and has no server-side redirect, so an
- * address that moved would answer the 404 page and lose what it ranked for.
- * For each one this writes dist/<from>/index.html with a zero-second
- * `meta refresh` (what search engines read as a permanent move), a canonical
- * to where the page lives now, and `location.replace`, so the old address
- * stays out of the back button. The same page as
- * marketing/website/tools/redirect-pages.mjs, without its `noindex`: the
- * refresh already moves the address, and a noindex next to it is a second,
- * conflicting signal about where the ranking goes.
+ * Writes dist/_redirects, which the Hoster reads for an address that has no
+ * file. Until 29/12/2026 the Hoster had no server-side redirect, and each of
+ * these was an HTML page with a zero-second `meta refresh`, answered with 200:
+ * a browser followed it, an API client or an agent did not.
  *
  * None of these enters sitemap.xml: a sitemap lists pages, not jumps.
  *
- * A rule that lands on a page of the build stops it: the redirect would
- * overwrite that page.
+ * A rule that lands on a page of the build stops it: the file would win, and
+ * the redirect would never happen.
  */
 import { existsSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -110,32 +105,25 @@ export const MOVED = [
     ...SOLUTIONS.map(slug => ({ from: `/solutions/${slug}`, to: `https://myinfrastructure.click/solutions/${slug}` })),
 ]
 
-const escape = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
+// Not moved, but where an agent looks first (NLWeb asks for /ask on the site's own host). 307 keeps the POST.
+const API = 'https://api.ciromaciel.click'
+export const DOORS = [
+    { from: '/ask', to: `${API}/ask`, status: 307 },
+    { from: '/sandbox', to: `${API}/sandbox`, status: 307 },
+    { from: '/sandbox/*', to: `${API}/sandbox/:splat`, status: 307 },
+    { from: '/v1/*', to: `${API}/v1/:splat`, status: 307 },
+    { from: '/docs', to: '/developers', status: 301 },
+    { from: '/api', to: '/developers', status: 301 },
+]
 
-export function redirectPage(to) {
-    const href = escape(to)
-    return `<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="refresh" content="0; url=${href}">
-<link rel="canonical" href="${href}">
-<title>Este endereço mudou</title>
-<script>location.replace(${JSON.stringify(to)})</script>
-</head>
-<body><p>Este endereço mudou: <a href="${href}">${href}</a>.</p></body>
-</html>
-`
-}
+export const redirectsFile = () => [...MOVED.map(rule => ({ status: 301, ...rule })), ...DOORS].map(({ from, to, status }) => `${from} ${to} ${status}`).join('\n') + '\n'
 
-export async function writeRedirectPages() {
-    for (const { from, to } of MOVED) {
-        const file = join(DIST, from, 'index.html')
-        if (existsSync(file)) throw new Error(`redirect-pages: ${from} is a page of the site, not an address that moved`)
-        await mkdir(dirname(file), { recursive: true })
-        await writeFile(file, redirectPage(to))
+export async function writeRedirects() {
+    for (const { from } of [...MOVED, ...DOORS]) {
+        if (existsSync(join(DIST, from.replace('/*', ''), 'index.html'))) throw new Error(`redirect-pages: ${from} is a page of the site, not an address that moved`)
     }
-    console.log(`[redirect-pages] ${MOVED.length} addresses that moved`)
+    await writeFile(join(DIST, '_redirects'), redirectsFile())
+    console.log(`[redirect-pages] ${MOVED.length} addresses that moved, ${DOORS.length} doors to the API`)
 }
 
-if (import.meta.main) await writeRedirectPages()
+if (import.meta.main) await writeRedirects()

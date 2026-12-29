@@ -4,6 +4,7 @@ import { auditPage } from '../scripts/agent-audit.js'
 import { htmlToMarkdown, markdownDocument } from '../scripts/agent-files.js'
 import { CATALOG_ENTRIES, appScreenHtml, booksJson, headOf } from '../scripts/agent-pages.js'
 import { llmsFiles } from '../scripts/generate-llms.js'
+import { redirectsFile } from '../scripts/redirect-pages.js'
 import { screenToMarkdown } from '../scripts/page-markdown.js'
 import { readSnapshot } from '../scripts/sync-api.js'
 import { DEVELOPERS } from '../src/data/developers.js'
@@ -72,13 +73,13 @@ test('a book with a store has a price, and one without has none', () => {
 test('the browser tools say what they are, and the ones that act do not call themselves read-only', () => {
     const tools = {}
     new Function('document', 'navigator', 'location', readFileSync(new URL('../public/webmcp.js', import.meta.url), 'utf8'))({ modelContext: { registerTool: tool => (tools[tool.name] = tool) } }, {}, { origin: site, pathname: '/' })
-    expect(Object.keys(tools).length).toBe(6)
+    expect(Object.keys(tools).length).toBe(8)
     for (const tool of Object.values(tools)) {
         expect(tool.description.length).toBeGreaterThan(40)
         expect(typeof tool.execute).toBe('function')
         for (const property of Object.values(tool.inputSchema.properties)) expect(property.description).toBeTruthy()
     }
-    expect(tools.open_page.annotations.readOnlyHint).toBe(false)
+    for (const name of ['open_page', 'update_view', 'create_chart']) expect(tools[name].annotations.readOnlyHint).toBe(false)
     expect(tools.convert_page_to_markdown.annotations.untrustedContentHint).toBe(true)
 })
 
@@ -88,4 +89,15 @@ test('a screen inside a tool stays out of the search and still announces its Mar
     expect(html).not.toContain('content="index, follow"')
     expect(html).toContain('href="/tools/explore-s3/changelog/index.md"')
     expect(appScreenHtml(html, '/tools/explore-s3/changelog')).toBe(html)
+})
+
+test('every moved address has one rule the server reads, and /ask keeps the POST', () => {
+    const rules = redirectsFile().trim().split('\n').map(line => line.split(' '))
+    for (const [from, to, status] of rules) {
+        expect(from).toStartWith('/')
+        expect(to).toMatch(/^(\/(?!\/)|https:\/\/)/)
+        expect(['301', '307']).toContain(status)
+    }
+    expect(new Set(rules.map(([from]) => from)).size).toBe(rules.length)
+    expect(rules).toContainEqual(['/ask', 'https://api.ciromaciel.click/ask', '307'])
 })

@@ -6,7 +6,7 @@ Faço software há mais de vinte anos. Hoje construo sozinho, com agentes, e abr
 
 - **[Listas awesome](https://ciromaciel.click/awesome?ref=github-profile)**: o que vale a pena sobre IA por profissão, Pix, NF-e, pagamentos e APIs brasileiras, em 15 idiomas.
 - **Apps de Mac**, grátis e abertos: [Cleaner](https://github.com/ciro-maciel/cleaner) · [Screenshots](https://github.com/ciro-maciel/screenshots) · [Speech to Text](https://github.com/ciro-maciel/speech-to-text) · [Text to Speech](https://github.com/ciro-maciel/text-to-speech) · [Windows](https://github.com/ciro-maciel/windows) · [Assistant](https://github.com/ciro-maciel/voice-assistant)
-- **Para o seu agente:** [CCM Stack](https://github.com/ciro-maciel/ccm-stack) · [regras](https://ciromaciel.click/rules?ref=github-profile) · [agentes com cargo](https://ciromaciel.click/agents?ref=github-profile) · [pedidos prontos](https://ciromaciel.click/prompts?ref=github-profile)
+- **Para o seu agente:** [Agent Kit](https://github.com/ciro-maciel/agent-kit) · [CCM Stack](https://github.com/ciro-maciel/ccm-stack) · [regras](https://ciromaciel.click/rules?ref=github-profile) · [agentes com cargo](https://ciromaciel.click/agents?ref=github-profile) · [pedidos prontos](https://ciromaciel.click/prompts?ref=github-profile)
 - **[Livros](https://ciromaciel.click/books?ref=github-profile)**: O Novo Básico, um volume por profissão.
 - **As linhas:** [Infrastructure](https://myinfrastructure.click/?ref=github-profile) · [Operations](https://myoperations.click/?ref=github-profile) · [Customers](https://mycustomers.click/?ref=github-profile) · [Marketing](https://mymarketing.click/?ref=github-profile) · [Agents](https://myagents.click/?ref=github-profile)
 

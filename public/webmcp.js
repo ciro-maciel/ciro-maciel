@@ -41,8 +41,8 @@
             execute: async ({ query, limit = 8 }) => answer(await (await read(`${API}/v1/search?${new URLSearchParams({ q: query, limit })}`)).json()),
         },
         {
-            name: 'read_page',
-            description: 'Returns one page of this site in full, as Markdown. Without a path, it reads the page that is open.',
+            name: 'get_page',
+            description: 'Gets one page of this site in full detail, as Markdown. Without a path, it reads the page that is open.',
             inputSchema: {
                 type: 'object',
                 properties: { path: { type: 'string', maxLength: 500, description: 'Path of the page, such as /pricing. Leave out for the current page.' } },
@@ -76,8 +76,43 @@
             },
         },
         {
-            name: 'generate_password',
-            description: 'Generates a strong random password in this browser. It is not sent anywhere and not kept.',
+            name: 'update_view',
+            description: 'Updates how the open page is shown: the view for people, or the view for agents, plain and complete. The page loads again in the new view.',
+            inputSchema: {
+                type: 'object',
+                properties: { view: { type: 'string', enum: ['person', 'agent'], description: 'Which view to show from now on in this tab.' } },
+                required: ['view'],
+                additionalProperties: false,
+            },
+            annotations: { readOnlyHint: false },
+            execute: async ({ view }) => {
+                if (view !== 'person' && view !== 'agent') throw new Error('view is person or agent.')
+                const url = new URL(location.href)
+                if (view === 'agent') url.searchParams.set('mode', 'agent')
+                else url.searchParams.delete('mode')
+                setTimeout(() => location.assign(url.href), 50)
+                return answer(`Showing the view for ${view === 'agent' ? 'agents' : 'people'}: ${url.pathname}${url.search}`)
+            },
+        },
+        {
+            name: 'create_chart',
+            description: 'Creates a chart image from CSV data and returns it as SVG, with a link to the page where the person can adjust and download it. Nothing is kept.',
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    csv: { type: 'string', minLength: 1, maxLength: 20000, description: 'The data as CSV with a header row. First column: category; next columns: numbers.' },
+                    chartType: { type: 'string', enum: ['bar', 'horizontalBar', 'line', 'multiline', 'area', 'pie', 'donut', 'scatter', 'funnel', 'heatmap'], description: 'The kind of chart. The default is bar.' },
+                    title: { type: 'string', maxLength: 120, description: 'Title drawn at the top. Leave out for none.' },
+                },
+                required: ['csv'],
+                additionalProperties: false,
+            },
+            annotations: { readOnlyHint: false, destructiveHint: false },
+            execute: async input => answer(await (await read(`${API}/v1/charts`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) })).json()),
+        },
+        {
+            name: 'suggest_password',
+            description: 'Suggests a strong random password, made in this browser. It is not sent anywhere and not kept.',
             inputSchema: {
                 type: 'object',
                 properties: {
