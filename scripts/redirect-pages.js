@@ -112,6 +112,8 @@ export const DOORS = [
     { from: '/sandbox', to: `${API}/sandbox`, status: 307 },
     { from: '/sandbox/*', to: `${API}/sandbox/:splat`, status: 307 },
     { from: '/v1/*', to: `${API}/v1/:splat`, status: 307 },
+    // Where an agent tries to register before it reads auth.md
+    ...['/agent/identity', '/api/agents/register', '/api/v1/agents/register'].map(from => ({ from, to: `${API}/agent/identity`, status: 307 })),
     { from: '/docs', to: '/developers', status: 301 },
     { from: '/api', to: '/developers', status: 301 },
 ]

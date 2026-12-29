@@ -78,6 +78,8 @@ The answer:
 
 Keep the \`identity_assertion\`. It is a secret and lasts 30 days. Registering is limited to 10 a minute per address, so reuse it instead of registering on every run.
 
+The same registration answers at \`https://ciromaciel.click/api/v1/agents/register\`, a 307 to the address above that keeps the POST and its body.
+
 ## Claim
 
 There is no claim step here. In other services an anonymous registration is later claimed by a person, who confirms a code. This API has no accounts, so no \`claim_endpoint\` is announced and the registration already has every scope. Go on to the exchange.
