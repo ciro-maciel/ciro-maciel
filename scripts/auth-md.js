@@ -42,6 +42,16 @@ You can also arrive here from a 401: its \`WWW-Authenticate\` header carries \`r
 
 If you only know a user's e-mail, do not send it. Use \`anonymous\`.
 
+## Try it without any effect
+
+The sandbox has every operation with fixed answers. Nothing runs, nothing is kept, and it needs no key:
+
+\`\`\`bash
+curl ${API}/sandbox/v1/tools
+\`\`\`
+
+The list of its calls is at ${API}/sandbox.
+
 ## Register
 
 Send one request to the \`identity_endpoint\`:

@@ -284,7 +284,7 @@ ${OPERATIONS.map(op => `- ${op.method} ${API}${op.path}: ${op.summary}`).join('\
 ## Authentication and limits
 
 - No key: 60 requests a minute per address. Free key: 300. The key takes two calls: ${URL}/auth.md
-- [Sandbox](${API}/sandbox): put /sandbox before the path, and the answer is a fixed example
+- [Sandbox](${API}/sandbox): put /sandbox before the path, as in ${API}/sandbox/v1/tools, and the answer is a fixed example
 - Errors: application/problem+json, each code explained at ${URL}/developers#errors
 
 ${back}

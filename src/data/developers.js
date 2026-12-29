@@ -77,7 +77,7 @@ export const DEVELOPERS = {
         eyebrow: 'What to count on',
         title: 'Built for a program that retries.',
         items: [
-            { title: 'Sandbox', text: `Put /sandbox before the path, as in ${API}/sandbox/v1/charts, and you get a fixed example of the answer. Nothing runs, so it is safe for tests. The whole list is at ${API}/sandbox.` },
+            { title: 'Sandbox', text: `Put /sandbox before the path, as in ${API}/sandbox/v1/tools, and you get a fixed example of the answer. Nothing runs, so it is safe for tests. The whole list is at ${API}/sandbox.` },
             { title: 'Safe retries', text: 'Send an Idempotency-Key in any POST under /v1. The same key with the same body gives back the first answer for 24 hours, with the header Idempotency-Replayed.' },
             { title: 'Limits you can see', text: 'Every answer carries RateLimit and RateLimit-Policy. Over the limit, the answer is 429 with Retry-After in seconds.' },
             { title: 'Long jobs', text: 'A speech answers 202 with an address in Location. Read it until status is succeeded or failed.' },
