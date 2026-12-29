@@ -153,10 +153,15 @@ https://myinfrastructure.click/llms.txt.
 
 ## Para agentes e desenvolvedores (API, MCP, auth)
 
+A API e os servidores MCP são grátis, sem cadastro e sem chave: 60 chamadas por minuto por endereço, 300 com
+uma chave grátis. Não há plano pago da API. Para testar sem efeito nenhum, ponha /sandbox antes do caminho
+(${API}/sandbox/v1/markdown) e vem uma resposta de exemplo. Para ler uma página em Markdown:
+POST ${API}/v1/markdown com {"url":"https://example.com"}.
+
 - [Guia da API e dos servidores MCP](${URL}/developers): o começo rápido, as chaves, os limites e os erros
 - [Contrato OpenAPI 3.1](${URL}/openapi.json): todas as operações de ${API}
-- [MCP das ferramentas](${MCP_URL}): faz o trabalho (Streamable HTTP, sem login)
-- [MCP do site](${DOCS_MCP}): busca e lê estas páginas (Streamable HTTP, sem login)
+- [MCP das ferramentas](${MCP_URL}/server-card), que faz o trabalho: conecte em \`${MCP_URL}\` (Streamable HTTP, sem login)
+- [MCP do site](${DOCS_MCP}/server-card), que busca e lê estas páginas: conecte em \`${DOCS_MCP}\`
 - [auth.md](${URL}/auth.md): a chave é opcional e grátis; o agente pega sozinho, em duas chamadas
 - [Preços](${URL}/pricing.md): o que é grátis e quanto custa o resto
 - [Skills, plugin e AGENTS.md](${REPO}): o repositório público para instalar no seu agente
@@ -274,8 +279,8 @@ Free, no sign-up. Guide: ${URL}/developers. Contract: ${URL}/openapi.json (OpenA
 
 ## MCP servers
 
-- [Tools](${MCP_URL}): does the work (Streamable HTTP, no sign-in)
-- [Docs](${DOCS_MCP}): searches and reads this site (Streamable HTTP, no sign-in)
+- [Tools](${MCP_URL}/server-card), which does the work: connect to \`${MCP_URL}\` (Streamable HTTP, no sign-in)
+- [Docs](${DOCS_MCP}/server-card), which searches and reads this site: connect to \`${DOCS_MCP}\`
 
 ## Operations
 

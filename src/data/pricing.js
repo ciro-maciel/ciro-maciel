@@ -28,7 +28,7 @@ export const PRICING = {
         items: [
             { name: 'As ferramentas', text: 'Abrem no navegador, a maioria sem cadastro.', href: '/tools', label: 'Abrir as ferramentas' },
             { name: 'Os kits dos livros', text: 'Os pedidos prontos para copiar, com o que conferir em cada um. Não precisa ter o livro.', href: '/books', label: 'Escolher um livro e o seu kit' },
-            { name: 'API e servidores MCP', text: '60 chamadas por minuto sem chave, 300 com uma chave grátis.', href: '/developers', label: 'Ver a documentação' },
+            { name: 'API e servidores MCP', text: '60 chamadas por minuto sem chave, 300 com uma chave grátis. Tem ambiente de teste.', href: '/developers', label: 'Ver a documentação' },
             { name: 'CCM Stack', text: 'O pacote inteiro, com licença MIT.', href: '/ccm-stack', label: 'Instalar o CCM Stack' },
             { name: 'As extensões do VS Code', text: 'Todas têm uma versão grátis, que continua grátis.', href: '/vscode', label: 'Ver as extensões' },
         ],
@@ -109,6 +109,8 @@ ${PRICING.books.groups.flatMap(group => group.items.map(book => `| ${link(book.n
 ${PRICING.plans.items.map(plan => `| ${plan.name} | ${plan.priceText} | ${plan.text} | ${link(plan.label, plan.href)} |`).join('\n')}
 
 ## Limites da API (limits)
+
+Ambiente de teste (sandbox), grátis e sem chave: ponha /sandbox antes do caminho, como em https://api.ciromaciel.click/sandbox/v1/markdown, e vem uma resposta de exemplo. Nada roda e nada é cobrado.
 
 - Sem chave: 60 chamadas por minuto, por endereço.
 - Com uma chave grátis: 300 chamadas por minuto. ${link('Como pegar a chave', '/auth.md')}
